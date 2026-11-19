@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Home Network with Loongfire on Loongson 3A6000 · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .diagram-wrap {
+            background: #ffffff; border: 1px solid #e6dcc8; border-radius: 10px;
+            padding: 1rem; margin: 1.2rem 0; text-align: center; overflow-x: auto;
+        }
+        .diagram-wrap svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+        .diagram-caption { font-size: .82rem; color: #8a7c67; margin-top: .6rem; text-align: center; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">My Home Network with Loongfire on Loongson 3A6000</h1>
+            <h1 data-lang="zh">我的家庭网络：龙芯 3A6000 上的 Loongfire</h1>
+            <p class="subtitle" data-lang="en">A real-world deployment: one all-in-one Huawei gateway, two Wi-Fi paths — one plain, one routed and firewall-protected by Loongfire. Nothing else in the house notices when Loongfire is rebooted, upgraded, or broken.</p>
+            <p class="subtitle" data-lang="zh">一个真实部署：一台华为一体网关，两条 Wi-Fi 路径 —— 一条直连，一条经 Loongfire 路由并由防火墙保护。Loongfire 重启、升级甚至故障时，家里其他人完全无感。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-11-19</span><span data-lang="zh">2026-11-19</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-microchip"></i>
+                <span data-lang="en">Loongson 3A6000</span><span data-lang="zh">龙芯 3A6000</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">deployment</span>
+                <span class="story-tag">home network</span>
+                <span class="story-tag">Loongson 3A6000</span>
+                <span class="story-tag">firewall</span>
+                <span class="story-tag">test bed</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> The Setup in One Paragraph</h2>
+                <p>My ISP hands me a single <b>Huawei all-in-one device</b> that is simultaneously the fiber modem, the router, and Wi-Fi access point A. Most of the household connects to <b>AP A</b> and gets plain, unfiltered Internet — which is exactly what they want. I wanted a separate, <b>routed and firewall-protected</b> path for my own devices, so I put a <b>Loongfire</b> box — running on a <b>Loongson 3A6000 NUC</b> — inline between the Huawei gateway and a second access point, <b>AP B</b>. I connect to AP B; everything I do goes through Loongfire first.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-project-diagram"></i> Network Diagram</h2>
+                <p>The diagram below shows the full path, top to bottom, from the Internet down to the two user groups.</p>
+                <div class="diagram-wrap">
+                    <!-- ===== ENGLISH SVG (top-to-bottom) ===== -->
+                    <svg viewBox="0 0 720 720" xmlns="http://www.w3.org/2000/svg" role="img"
+                         aria-label="Home network diagram: Internet to Huawei all-in-one gateway, which feeds Home Users via AP A unfiltered, and feeds Loongfire running on Loongson 3A6000 NUC, which feeds Wi-Fi Access Point B for firewall-protected users.">
+                        <defs>
+                            <marker id="arrow-en" viewBox="0 0 10 10" refX="9" refY="5"
+                                    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                <path d="M 0 0 L 10 5 L 0 10 z" fill="#5a4a35"/>
+                            </marker>
+                        </defs>
+
+                        <!-- Internet -->
+                        <g>
+                            <rect x="260" y="20" width="200" height="64" rx="14"
+                                  fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
+                            <text x="360" y="50" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="17" font-weight="700" fill="#0d47a1">🌐 Internet</text>
+                            <text x="360" y="70" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="11" fill="#1565c0">WAN</text>
+                        </g>
+
+                        <!-- Arrow Internet -> Huawei -->
+                        <line x1="360" y1="84" x2="360" y2="124" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-en)"/>
+
+                        <!-- Huawei group -->
+                        <rect x="60" y="130" width="600" height="120" rx="14"
+                              fill="#fff8ef" stroke="#ef6c00" stroke-width="1.5" stroke-dasharray="5 4"/>
+                        <text x="80" y="150"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" font-weight="700" fill="#e65100"
+                              letter-spacing="0.5">HUAWEI ALL-IN-ONE DEVICE</text>
+
+                        <rect x="200" y="160" width="320" height="72" rx="10"
+                              fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+                        <text x="360" y="190" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="14" font-weight="700" fill="#e65100">Huawei Fiber Modem /</text>
+                        <text x="360" y="208" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="14" font-weight="700" fill="#e65100">Router / Wi-Fi AP A</text>
+                        <text x="360" y="224" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#a0522d">ISP gateway</text>
+
+                        <!-- Arrow Huawei -> Home Users (left, unfiltered) -->
+                        <line x1="230" y1="250" x2="150" y2="330" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-en)"/>
+                        <text x="150" y="292" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#5a4a35">LAN 1</text>
+                        <text x="150" y="307" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#5a4a35">(unfiltered)</text>
+
+                        <!-- Arrow Huawei -> Loongfire (center) -->
+                        <line x1="360" y1="250" x2="360" y2="330" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-en)"/>
+                        <text x="390" y="285" text-anchor="start"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#5a4a35">LAN 2 → WAN</text>
+                        <text x="390" y="300" text-anchor="start"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#5a4a35">(routed through</text>
+                        <text x="390" y="314" text-anchor="start"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#5a4a35">firewall)</text>
+
+                        <!-- Home Users box (left) -->
+                        <g>
+                            <rect x="40" y="336" width="220" height="76" rx="10"
+                                  fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2"/>
+                            <text x="150" y="364" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="13" font-weight="700" fill="#4a148c">👥 Home Users</text>
+                            <text x="150" y="382" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="11" fill="#6a1b9a">plain Internet</text>
+                            <text x="150" y="398" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="11" fill="#6a1b9a">via AP A</text>
+                        </g>
+
+                        <!-- Loongfire group (center, tall) -->
+                        <rect x="270" y="336" width="300" height="150" rx="14"
+                              fill="#fff5f5" stroke="#c62828" stroke-width="1.5" stroke-dasharray="5 4"/>
+                        <text x="288" y="356"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" font-weight="700" fill="#b71c1c"
+                              letter-spacing="0.5">LOONGFIRE FIREWALL</text>
+
+                        <rect x="290" y="366" width="260" height="104" rx="10"
+                              fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+                        <text x="420" y="396" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="15" font-weight="700" fill="#b71c1c">🔥 Loongfire Firewall</text>
+                        <text x="420" y="418" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="12" fill="#8b0000">running on</text>
+                        <text x="420" y="438" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="13" font-weight="700" fill="#b71c1c">Loongson 3A6000 NUC</text>
+                        <text x="420" y="456" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="10.5" fill="#8b0000">LoongArch · eBPF · XDP</text>
+
+                        <!-- Arrow Loongfire -> AP B -->
+                        <line x1="420" y1="486" x2="420" y2="530" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-en)"/>
+                        <text x="440" y="513" text-anchor="start"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#5a4a35">LAN → AP B</text>
+
+                        <!-- AP B group -->
+                        <rect x="290" y="536" width="260" height="96" rx="14"
+                              fill="#f1f8f2" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5 4"/>
+                        <text x="308" y="556"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" font-weight="700" fill="#1b5e20"
+                              letter-spacing="0.5">ACCESS POINT B</text>
+
+                        <rect x="308" y="566" width="224" height="56" rx="10"
+                              fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+                        <text x="420" y="588" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="13" font-weight="700" fill="#1b5e20">Wi-Fi Access Point B</text>
+                        <text x="420" y="606" text-anchor="middle"
+                              font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                              font-size="11" fill="#2e7d32">firewall-protected SSID</text>
+
+                        <!-- Arrow AP B -> You (bottom) -->
+                        <line x1="420" y1="632" x2="420" y2="654" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-en)"/>
+
+                        <!-- You box (bottom-right, visually under AP B) -->
+                        <g>
+                            <rect x="290" y="660" width="260" height="50" rx="10"
+                                  fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2"/>
+                            <text x="420" y="682" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="13" font-weight="700" fill="#4a148c">👤 You</text>
+                            <text x="420" y="699" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+                                  font-size="10.5" fill="#6a1b9a">routed &amp; firewall-protected via AP B</text>
+                        </g>
+                    </svg>
+                    <p class="diagram-caption">Figure 1 — Home network topology (top to bottom).</p>
+                </div>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-route"></i> How the Traffic Flows</h2>
+                <ul>
+                    <li><b>Home users (AP A):</b> Internet → Huawei gateway → Wi-Fi AP A. Protected only by the ISP gateway — no Loongfire filtering.</li>
+                    <li><b>You (AP B):</b> Internet → Huawei gateway → <b>Loongfire (Loongson 3A6000 NUC)</b> → Wi-Fi AP B. Routed and firewall-filtered by Loongfire.</li>
+                </ul>
+                <p>The Huawei device exposes two LAN ports for this: one feeds AP A directly (unfiltered), the other goes to Loongfire's WAN interface. Loongfire then routes to AP B on its LAN side.</p>
+            </div>
+
+            <!-- ===== NEW: ZERO-DISRUPTION / TEST BED SECTION ===== -->
+            <div class="story-card">
+                <h2><i class="fas fa-user-shield"></i> Zero Disruption for the Rest of the Household</h2>
+                <p>This is the part worth stressing: because Loongfire sits on <b>its own dedicated branch</b> of the network, the household path through AP A is <b>completely independent</b> of it. Regular Internet surfing for everyone else is never touched by anything I do on the Loongfire side.</p>
+                <ul>
+                    <li><b>Rebooting Loongfire</b> — everyone on AP A keeps browsing, streaming, and gaming without interruption.</li>
+                    <li><b>Upgrading Loongfire</b> (backup → fresh install → restore) — the household path keeps working the whole time.</li>
+                    <li><b>Misconfiguring the firewall</b> — only my own AP B devices are affected; nobody else notices.</li>
+                    <li><b>Loongfire hardware failure</b> — AP A continues to work exactly as before. The household never loses Internet because Loongfire is down.</li>
+                </ul>
+                <div class="callout callout-success">
+                    <b>Key point:</b> Loongfire is on a <b>parallel branch</b>, not in series with the household path. The Huawei gateway is the single point of failure for everyone; Loongfire is only on the path for devices that deliberately connect to AP B.
+                </div>
+            </div>
+
+            <!-- ===== NEW: TEST BED SECTION ===== -->
+            <div class="story-card">
+                <h2><i class="fas fa-flask"></i> A Safe Test Bed for Loongfire</h2>
+                <p>That isolation makes this layout an ideal <b>test bed</b>: you can experiment with Loongfire — new firewall rules, eBPF/XDP programs, kernel updates, upgrade procedures, even break it on purpose — while the rest of the household carries on completely unaffected.</p>
+                <ul>
+                    <li>Try new rules and configurations on AP B without risking anyone else's connectivity.</li>
+                    <li>Practice the supported upgrade path (backup → fresh install → restore) on real traffic.</li>
+                    <li>Validate eBPF/XDP data-path changes with real clients, not just synthetic tests.</li>
+                    <li>Deliberately break Loongfire to see failure behavior — safely, because nobody else depends on it.</li>
+                </ul>
+                <p>If Loongfire works well for you on AP B, you can later decide whether to move more of the household onto it. If it doesn't, you simply disconnect it — and nothing else in the house was ever at risk.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-microchip"></i> Why Loongson 3A6000?</h2>
+                <p>The Loongfire box is a <b>Loongson 3A6000 NUC</b>. It is small, quiet, and more than capable of routing and firewalling a home network — including running the eBPF/XDP data path that Loongfire ships. The 3A6000 is the current-generation LoongArch desktop-class SoC, and it is the same hardware we use for day-to-day validation of the LoongArch port.</p>
+                <p>Putting Loongfire on a dedicated NUC also means the protected path is <b>physically separate</b> from the household path: if I want to reboot, upgrade, or reconfigure Loongfire, nobody else in the house notices.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> Takeaways</h2>
+                <ul>
+                    <li>You do <b>not</b> need to replace the ISP gateway to get a firewall-protected path — put Loongfire inline on one of its LAN ports.</li>
+                    <li>A second access point on the Loongfire LAN gives you a clean, dedicated SSID for protected traffic.</li>
+                    <li>The rest of the household keeps the simple, low-latency path through the ISP gateway — <b>completely unaffected</b> by Loongfire reboots, upgrades, misconfigurations, or failures.</li>
+                    <li>This makes the layout a <b>safe test bed</b>: experiment freely on AP B while everyone else's Internet keeps working.</li>
+                    <li>The whole protected path runs on a <b>Loongson 3A6000 NUC</b> — a small, silent, LoongArch-native firewall appliance.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 一句话说明部署</h2>
+                <p>运营商只给我一台<b>华为一体机</b>，它同时是光猫、路由器和 Wi-Fi 接入点 A。家里大多数人连接 <b>AP A</b>，走的是普通、未过滤的互联网 —— 这正是他们想要的。我希望自己的设备走一条独立的、<b>经路由并由防火墙保护</b>的路径，于是把一台运行在<b>龙芯 3A6000 NUC</b> 上的 <b>Loongfire</b> 串接在华为网关和第二个接入点 <b>AP B</b> 之间。我自己连接 AP B；我的一切流量都先经过 Loongfire。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-project-diagram"></i> 网络拓扑图</h2>
+                <p>下图从上到下展示了完整路径：从互联网一直到两组用户。</p>
+                <div class="diagram-wrap">
+                    <!-- ===== CHINESE SVG (top-to-bottom) ===== -->
+                    <svg viewBox="0 0 720 720" xmlns="http://www.w3.org/2000/svg" role="img"
+                         aria-label="家庭网络拓扑图：互联网到华为一体机网关，网关一路直连 AP A 供家庭用户未过滤上网，另一路经运行在龙芯 3A6000 NUC 上的 Loongfire 防火墙，再到 Wi-Fi 接入点 B 供受防火墙保护的用户使用。">
+                        <defs>
+                            <marker id="arrow-zh" viewBox="0 0 10 10" refX="9" refY="5"
+                                    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                <path d="M 0 0 L 10 5 L 0 10 z" fill="#5a4a35"/>
+                            </marker>
+                        </defs>
+
+                        <!-- Internet -->
+                        <g>
+                            <rect x="260" y="20" width="200" height="64" rx="14"
+                                  fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
+                            <text x="360" y="50" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="17" font-weight="700" fill="#0d47a1">🌐 互联网</text>
+                            <text x="360" y="70" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="11" fill="#1565c0">广域网</text>
+                        </g>
+
+                        <!-- Arrow Internet -> Huawei -->
+                        <line x1="360" y1="84" x2="360" y2="124" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-zh)"/>
+
+                        <!-- Huawei group -->
+                        <rect x="60" y="130" width="600" height="120" rx="14"
+                              fill="#fff8ef" stroke="#ef6c00" stroke-width="1.5" stroke-dasharray="5 4"/>
+                        <text x="80" y="150"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" font-weight="700" fill="#e65100"
+                              letter-spacing="0.5">华为一体机设备</text>
+
+                        <rect x="200" y="160" width="320" height="72" rx="10"
+                              fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+                        <text x="360" y="190" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="14" font-weight="700" fill="#e65100">华为光猫 /</text>
+                        <text x="360" y="208" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="14" font-weight="700" fill="#e65100">路由器 / Wi-Fi 接入点 A</text>
+                        <text x="360" y="224" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#a0522d">运营商网关</text>
+
+                        <!-- Arrow Huawei -> Home Users (left, unfiltered) -->
+                        <line x1="230" y1="250" x2="150" y2="330" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-zh)"/>
+                        <text x="150" y="292" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#5a4a35">LAN 口 1</text>
+                        <text x="150" y="307" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#5a4a35">（未过滤）</text>
+
+                        <!-- Arrow Huawei -> Loongfire (center) -->
+                        <line x1="360" y1="250" x2="360" y2="330" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-zh)"/>
+                        <text x="390" y="285" text-anchor="start"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#5a4a35">LAN 口 2 → WAN</text>
+                        <text x="390" y="300" text-anchor="start"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#5a4a35">（经防火墙</text>
+                        <text x="390" y="314" text-anchor="start"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#5a4a35">路由）</text>
+
+                        <!-- Home Users box (left) -->
+                        <g>
+                            <rect x="40" y="336" width="220" height="76" rx="10"
+                                  fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2"/>
+                            <text x="150" y="364" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="13" font-weight="700" fill="#4a148c">👥 家庭用户</text>
+                            <text x="150" y="382" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="11" fill="#6a1b9a">经 AP A 直接上网</text>
+                            <text x="150" y="398" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="11" fill="#6a1b9a">（普通互联网）</text>
+                        </g>
+
+                        <!-- Loongfire group (center, tall) -->
+                        <rect x="270" y="336" width="300" height="150" rx="14"
+                              fill="#fff5f5" stroke="#c62828" stroke-width="1.5" stroke-dasharray="5 4"/>
+                        <text x="288" y="356"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" font-weight="700" fill="#b71c1c"
+                              letter-spacing="0.5">龙芯防火墙 LOONGFIRE</text>
+
+                        <rect x="290" y="366" width="260" height="104" rx="10"
+                              fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+                        <text x="420" y="396" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="15" font-weight="700" fill="#b71c1c">🔥 Loongfire 防火墙</text>
+                        <text x="420" y="418" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="12" fill="#8b0000">运行于</text>
+                        <text x="420" y="438" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="13" font-weight="700" fill="#b71c1c">Loongson 3A6000 NUC</text>
+                        <text x="420" y="456" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="10.5" fill="#8b0000">龙架构 · eBPF · XDP</text>
+
+                        <!-- Arrow Loongfire -> AP B -->
+                        <line x1="420" y1="486" x2="420" y2="530" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-zh)"/>
+                        <text x="440" y="513" text-anchor="start"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#5a4a35">LAN → AP B</text>
+
+                        <!-- AP B group -->
+                        <rect x="290" y="536" width="260" height="96" rx="14"
+                              fill="#f1f8f2" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5 4"/>
+                        <text x="308" y="556"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" font-weight="700" fill="#1b5e20"
+                              letter-spacing="0.5">接入点 B</text>
+
+                        <rect x="308" y="566" width="224" height="56" rx="10"
+                              fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+                        <text x="420" y="588" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="13" font-weight="700" fill="#1b5e20">Wi-Fi 接入点 B</text>
+                        <text x="420" y="606" text-anchor="middle"
+                              font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                              font-size="11" fill="#2e7d32">（防火墙保护的 SSID）</text>
+
+                        <!-- Arrow AP B -> You -->
+                        <line x1="420" y1="632" x2="420" y2="654" stroke="#5a4a35" stroke-width="2"
+                              marker-end="url(#arrow-zh)"/>
+
+                        <!-- You box -->
+                        <g>
+                            <rect x="290" y="660" width="260" height="50" rx="10"
+                                  fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2"/>
+                            <text x="420" y="682" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="13" font-weight="700" fill="#4a148c">👤 你本人</text>
+                            <text x="420" y="699" text-anchor="middle"
+                                  font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+                                  font-size="10.5" fill="#6a1b9a">经 AP B 路由并由防火墙保护</text>
+                        </g>
+                    </svg>
+                    <p class="diagram-caption">图 1 —— 家庭网络拓扑（从上到下）。</p>
+                </div>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-route"></i> 流量如何走</h2>
+                <ul>
+                    <li><b>家庭用户（AP A）：</b>互联网 → 华为网关 → Wi-Fi 接入点 A。仅经运营商网关保护 —— 无 Loongfire 过滤。</li>
+                    <li><b>你本人（AP B）：</b>互联网 → 华为网关 → <b>Loongfire（龙芯 3A6000 NUC）</b> → Wi-Fi 接入点 B。由 Loongfire 路由并防火墙过滤。</li>
+                </ul>
+                <p>华为设备为此提供两个 LAN 口：一个直连 AP A（未过滤），另一个接到 Loongfire 的 WAN 口。Loongfire 再在其 LAN 侧路由到 AP B。</p>
+            </div>
+
+            <!-- ===== 新增：零干扰 / 测试床 ===== -->
+            <div class="story-card">
+                <h2><i class="fas fa-user-shield"></i> 对家庭其他成员零干扰</h2>
+                <p>这一点值得特别强调：由于 Loongfire 位于网络的<b>独立分支</b>上，经 AP A 的家庭路径与它<b>完全独立</b>。其他所有人日常上网，绝不会因为我这一侧的任何操作而受影响。</p>
+                <ul>
+                    <li><b>重启 Loongfire</b> —— AP A 上的所有人都照常浏览、看视频、打游戏，不会中断。</li>
+                    <li><b>升级 Loongfire</b>（备份 → 全新安装 → 恢复）—— 家庭路径全程正常工作。</li>
+                    <li><b>防火墙配置失误</b> —— 只有我自己 AP B 上的设备受影响，其他人毫无察觉。</li>
+                    <li><b>Loongfire 硬件故障</b> —— AP A 完全照旧工作。Loongfire 宕机不会让家里断网。</li>
+                </ul>
+                <div class="callout callout-success">
+                    <b>关键点：</b>Loongfire 位于<b>并行分支</b>上，而不是与家庭路径串联。对所有人而言，华为网关才是单点；只有主动连接 AP B 的设备，其流量才经过 Loongfire。
+                </div>
+            </div>
+
+            <!-- ===== 新增：测试床 ===== -->
+            <div class="story-card">
+                <h2><i class="fas fa-flask"></i> Loongfire 的安全测试床</h2>
+                <p>这种隔离让它成为一个理想的<b>测试床</b>：你可以尽情试验 Loongfire —— 新防火墙规则、eBPF/XDP 程序、内核更新、升级流程，甚至故意把它弄坏 —— 而家里其他人完全不受影响。</p>
+                <ul>
+                    <li>在 AP B 上测试新规则与配置，不必担心其他人的连通性。</li>
+                    <li>用真实流量演练官方支持的升级路径（备份 → 全新安装 → 恢复）。</li>
+                    <li>用真实客户端（而不仅仅是合成测试）验证 eBPF/XDP 数据路径变更。</li>
+                    <li>故意弄坏 Loongfire 观察故障行为 —— 安全，因为其他人并不依赖它。</li>
+                </ul>
+                <p>如果 Loongfire 在 AP B 上运行良好，你可以之后再决定是否让更多家庭成员迁入；如果不行，直接拔掉即可 —— 家里其他部分自始至终都没有任何风险。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-microchip"></i> 为什么用龙芯 3A6000？</h2>
+                <p>Loongfire 盒子是一台 <b>龙芯 3A6000 NUC</b>。它体积小、安静，完全足以完成家庭网络的路由与防火墙任务 —— 包括运行 Loongfire 自带的 eBPF/XDP 数据路径。3A6000 是当前一代龙架构桌面级 SoC，也是我们日常验证龙架构移植所用的同一硬件。</p>
+                <p>把 Loongfire 放在独立 NUC 上还意味着受保护路径与家庭路径在<b>物理上分离</b>：无论我想重启、升级还是重配 Loongfire，家里其他人都毫无感知。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> 要点</h2>
+                <ul>
+                    <li>你<b>无需</b>替换运营商网关就能获得防火墙保护的路径 —— 把 Loongfire 串接在其某个 LAN 口上即可。</li>
+                    <li>在 Loongfire 的 LAN 侧加第二个接入点，就得到一个干净、专属的受保护 SSID。</li>
+                    <li>家里其余人继续走经运营商网关的简单、低延迟路径 —— 无论 Loongfire 重启、升级、配置失误还是故障，<b>完全不受影响</b>。</li>
+                    <li>因此这种布局是一个<b>安全的测试床</b>：可在 AP B 上尽情试验，其他人的上网始终照常。</li>
+                    <li>整条受保护路径运行在 <b>龙芯 3A6000 NUC</b> 上 —— 一台小巧、静音、龙架构原生的防火墙设备。</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
