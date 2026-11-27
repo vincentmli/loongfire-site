@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teaching BPF to Fail Any Kernel Function · LoongFire Blog</title>
+    <meta name="description" content="A plain-English read of Alexei Starovoitov's BPF fmod_ret scan patch series: 12,096 attachable error-returning functions, the exception rule, and why one function in 180 can still break the kernel.">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .story-card table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: .88rem; }
+        .story-card th, .story-card td { border: 1px solid #e6dcc8; padding: .5rem .7rem; text-align: left; color: #3a3126; vertical-align: top; }
+        .story-card th { background: #f3ece0; color: #1f2f34; font-weight: 600; }
+        .story-card tbody tr:nth-child(even) td { background: #fffaf0; }
+        .story-card td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        figure.diagram { margin: 1.3rem 0 .4rem; padding: 1rem .9rem .7rem; background: #fffaf0; border: 1px solid #e6dcc8; border-radius: 10px; }
+        figure.diagram svg { display: block; width: 100%; height: auto; }
+        figure.diagram figcaption { font-size: .78rem; color: #8a7c67; text-align: center; margin-top: .7rem; line-height: 1.5; }
+        pre.code { background: #2c2c2a; color: #f0e4cc; padding: 1rem 1.2rem; border-radius: 8px; overflow-x: auto; font-size: .8rem; line-height: 1.65; margin: 1rem 0; }
+        pre.code code { background: none; color: inherit; padding: 0; font-size: inherit; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">Teaching BPF to Fail Any Kernel Function</h1>
+            <h1 data-lang="zh">让 BPF 能让任意内核函数失败</h1>
+            <p class="subtitle" data-lang="en">Alexei Starovoitov's fmod_ret scan series raises attachable error-returning functions from 1,290 to 12,096 — and spends most of its cover letter arguing that the kernel survives it.</p>
+            <p class="subtitle" data-lang="zh">Alexei Starovoitov 的 fmod_ret 扫描补丁集，把可挂载的"返回错误码的函数"从 1,290 个提升到 12,096 个——而 cover letter 的大部分篇幅，都在论证内核承受得住。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-11-27</span><span data-lang="zh">2026-11-27</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-code-branch"></i>
+                <span data-lang="en">upstream BPF</span><span data-lang="zh">上游 BPF</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">eBPF</span>
+                <span class="story-tag">kernel</span>
+                <span class="story-tag">fmod_ret</span>
+                <span class="story-tag">security</span>
+                <span class="story-tag">upstream</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> The short version</h2>
+                <p>On 14 November 2026 Alexei Starovoitov posted a patch series that is superficially modest and structurally large: it teaches the kernel build to find every function that returns an error, and lets a privileged BPF program make any of them fail on demand.</p>
+                <p>Today a BPF program can intercept about <b>1,290</b> kernel functions. After this series, on an x86-64 clang build, the number is <b>12,096</b>. A program may then skip any one of those calls and hand the caller back an error code the function could genuinely have produced.</p>
+                <div class="callout callout-success">
+                    <b>Why we care at LoongFire:</b> this is the same instinct behind our <a href="2026-11-04-loongfire-xdp-synproxy-cve-2026-98432.html">XDP SYNPROXY stopgap for CVE-2026-98432</a> — reach into the kernel's packet path and refuse the dangerous case before the buggy code is ever reached. This series asks the more general question: what if you could do that to <i>almost any</i> kernel function, not just the handful on an allowlist?
+                </div>
+                <p>The answer is "yes, at a measurable price." The rest of this post is the price.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plug"></i> What an fmod_ret program already does</h2>
+                <p>BPF has a program type called <code>fmod_ret</code> — "function modify return." It runs at the top of a kernel function, before the function body. Its return value is not data, it is a verdict:</p>
+                <ul>
+                    <li><b>return 0</b> — let the real function run; the caller gets the function's own result.</li>
+                    <li><b>return an error</b> — skip the function entirely; the caller gets that error as if the function had failed.</li>
+                </ul>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 200" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+                        <title>How an fmod_ret program intercepts a kernel call</title>
+                        <desc>A caller invokes vfs_fallocate. A BPF program runs first. Returning zero lets the call proceed and its result is used. Returning an error skips the function and that error is used instead.</desc>
+                        <defs>
+                            <marker id="ar1-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="70" width="190" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="135" y="90" font-size="13.5" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">Caller</text>
+                        <text x="135" y="109" font-size="11" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">err = vfs_fallocate(fd, …)</text>
+
+                        <rect x="280" y="70" width="150" height="56" rx="8" fill="#fff4e0" stroke="#d9a441" stroke-width="1"/>
+                        <text x="355" y="90" font-size="13.5" font-weight="600" fill="#7a5a1a" text-anchor="middle" dominant-baseline="central">fmod_ret program</text>
+                        <text x="355" y="109" font-size="11.5" fill="#8a6a2a" text-anchor="middle" dominant-baseline="central">runs before the call</text>
+
+                        <rect x="470" y="34" width="170" height="56" rx="8" fill="#eef7ec" stroke="#3f8f4a" stroke-width="1"/>
+                        <text x="555" y="54" font-size="13.5" font-weight="600" fill="#2f6b38" text-anchor="middle" dominant-baseline="central">returns 0</text>
+                        <text x="555" y="73" font-size="11.5" fill="#3f6b45" text-anchor="middle" dominant-baseline="central">call it, err = its result</text>
+
+                        <rect x="470" y="132" width="170" height="56" rx="8" fill="#fdecec" stroke="#c0392b" stroke-width="1"/>
+                        <text x="555" y="152" font-size="12" font-weight="600" fill="#9c2b1f" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">returns -EFBIG</text>
+                        <text x="555" y="171" font-size="11.5" fill="#a3453a" text-anchor="middle" dominant-baseline="central">skip it, err = -EFBIG</text>
+
+                        <path d="M232 98 L277 98" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar1-en)"/>
+                        <path d="M432 98 L468 66" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar1-en)"/>
+                        <path d="M432 98 L468 154" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar1-en)"/>
+                    </svg>
+                    <figcaption>One program, two verdicts. The kernel function is either called normally, or never called at all.</figcaption>
+                </figure>
+
+                <p>The intended use is a guard rail. A real program from the cover letter:</p>
+<pre class="code"><code>SEC("fmod_ret/vfs_fallocate")
+int guard_fallocate(struct file *f, int mode, loff_t off, loff_t len)
+{
+        return len &gt; MAX_LEN ? -EFBIG : 0;
+}</code></pre>
+                <p>If the requested length is absurd, refuse the call with <code>-EFBIG</code>. If it is sane, return 0 and get out of the way. The function's own error handling never changes; the guard just makes one particular call impossible.</p>
+                <p>The catch is the allowlist. Today <code>fmod_ret</code> attaches to roughly 1,000 syscall entries, the <code>security_*()</code> LSM hooks, and about 20 other functions. That is a small island in a kernel with tens of thousands of functions.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-halved"></i> Why anyone wants this</h2>
+                <p>It is an emergency brake for security bugs.</p>
+                <p>Suppose a fixable-tomorrow bug lands in <code>vfs_fallocate</code>. You cannot patch ten thousand appliances tonight. You <i>can</i> load a BPF program that fails that specific call before the buggy code runs — a virtual patch, applied in seconds, removed when the real fix arrives. No reboot, no reflash, no maintenance window.</p>
+                <p>The problem is coverage. Of 417 real fixes from one year that added a new failing check to a kernel function, only <b>1%</b> landed on a function you were allowed to attach to. The mechanism exists and is nearly useless in practice.</p>
+                <p>Anton Protopopov's earlier series raised that to 17%. This one claims 50%.</p>
+                <div class="callout callout-info">
+                    <b>Note what is <i>not</i> being claimed.</b> A program that switches off part of netfilter to keep a bug out of reach is working as designed. "Loss of function" is the feature. The question the series argues about is not whether a program can disable kernel functionality — of course it can — but whether it can <i>crash</i> the kernel while doing so.
+                </div>
+                <p>Who may load does not change: <code>CAP_BPF</code> plus <code>CAP_PERFMON</code>, or a BPF token. Attaching does not taint the kernel, same as today.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-scale-balanced"></i> The rule, and the trap underneath it</h2>
+                <p>The rule is deliberately narrow, and it is the whole design:</p>
+                <div class="callout">
+                    <b>The rule.</b> A function <code>f()</code> that returns errors is a target. A program may return <b>0</b>, or <b>an error that <code>f()</code> itself returns</b>. Nothing else.
+                </div>
+                <p>That second clause is what makes this safe enough to consider at all. Without it, a BPF program could invent return values the caller never handles — <code>-ENOSYS</code> from a function that only ever returns 0 or <code>-ENOMEM</code>, or worse, a value that lands in a <code>switch</code> statement's default branch in a way the author never tested.</p>
+                <p>So the build computes, per function, the exact set of error constants that can reach its return register, and stores that set as metadata. The verifier then enforces it at load time: at every exit, R0 must be 0 or a member of that set. The program cannot lie about how the function fails, because the kernel wrote the list from the function's own machine code.</p>
+                <p>Then comes the trap, and it is subtle enough that it killed the obvious version of this idea:</p>
+                <div class="callout callout-danger">
+                    <b>Skipping a function is not the same as the function failing.</b>
+                </div>
+                <p>A function's error path usually does work the caller depends on. Unlock, put, free, tear down. If the function fails itself, that work happened. If you skip it, that work never happened — but the caller still receives a perfectly plausible error code and carries on as if the cleanup were done.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-lock"></i> The exception</h2>
+                <p>The canonical example is <code>do_dup2()</code> in <code>fs/file.c</code>, reached from <code>ksys_dup3()</code>, which takes <code>files-&gt;file_lock</code> and ends with <code>return do_dup2(…)</code>. Inside <code>do_dup2()</code>:</p>
+<pre class="code"><code>static int do_dup2(…) __releases(&amp;files-&gt;file_lock)
+…
+Ebusy:
+        spin_unlock(&amp;files-&gt;file_lock);
+        return -EBUSY;</code></pre>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 262" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+                        <title>Skipping a function versus letting it fail</title>
+                        <desc>When do_dup2 fails on its own, it releases the file lock before returning EBUSY. When a BPF program skips it, the unlock never executes and the lock stays held.</desc>
+                        <defs>
+                            <marker id="ar2-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="44" width="290" height="196" rx="12" fill="#eef7ec" stroke="#3f8f4a" stroke-width="1"/>
+                        <text x="60" y="68" font-size="12.5" font-weight="600" fill="#2f6b38" dominant-baseline="central">do_dup2() fails on its own</text>
+                        <rect x="60" y="82" width="250" height="40" rx="8" fill="#ffffff" stroke="#c8dcc6" stroke-width="1"/>
+                        <text x="185" y="102" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">caller holds file_lock</text>
+                        <rect x="60" y="132" width="250" height="40" rx="8" fill="#ffffff" stroke="#c8dcc6" stroke-width="1"/>
+                        <text x="185" y="152" font-size="10.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">spin_unlock(&amp;file_lock)</text>
+                        <rect x="60" y="182" width="250" height="40" rx="8" fill="#ffffff" stroke="#c8dcc6" stroke-width="1"/>
+                        <text x="185" y="202" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">returns -EBUSY, lock free</text>
+                        <path d="M185 123 L185 129" fill="none" stroke="#3f8f4a" stroke-width="1.2" marker-end="url(#ar2-en)"/>
+                        <path d="M185 173 L185 179" fill="none" stroke="#3f8f4a" stroke-width="1.2" marker-end="url(#ar2-en)"/>
+
+                        <rect x="350" y="44" width="290" height="196" rx="12" fill="#fdecec" stroke="#c0392b" stroke-width="1"/>
+                        <text x="370" y="68" font-size="12.5" font-weight="600" fill="#9c2b1f" dominant-baseline="central">do_dup2() is skipped</text>
+                        <rect x="370" y="82" width="250" height="40" rx="8" fill="#ffffff" stroke="#e8c4c0" stroke-width="1"/>
+                        <text x="495" y="102" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">caller holds file_lock</text>
+                        <rect x="370" y="132" width="250" height="40" rx="8" fill="#fdecec" stroke="#c0392b" stroke-width="1" stroke-dasharray="4 3"/>
+                        <text x="495" y="152" font-size="11.5" fill="#9c2b1f" text-anchor="middle" dominant-baseline="central">unlock never runs</text>
+                        <rect x="370" y="182" width="250" height="40" rx="8" fill="#ffffff" stroke="#e8c4c0" stroke-width="1"/>
+                        <text x="495" y="202" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">returns -EBUSY, lock held</text>
+                        <path d="M495 123 L495 129" fill="none" stroke="#c0392b" stroke-width="1.2" marker-end="url(#ar2-en)"/>
+                        <path d="M495 173 L495 179" fill="none" stroke="#c0392b" stroke-width="1.2" marker-end="url(#ar2-en)"/>
+                    </svg>
+                    <figcaption>Same error code, two different kernels. The caller cannot tell them apart, and one of them deadlocks.</figcaption>
+                </figure>
+
+                <p>Fail the function and the lock is released. Skip the function and the lock is still held — but <code>dup2()</code> returns <code>-EBUSY</code> either way, so the caller proceeds and the next operation on that file table hangs.</p>
+                <p>This is why the series needs a second rule:</p>
+                <div class="callout">
+                    <b>The exception.</b> An error is disallowed if every path leading to <code>return -E</code> calls a <code>void</code> function taking a pointer derived from one of <code>f()</code>'s arguments (or <code>&amp;arg-&gt;member</code> — specifically <i>not</i> a loaded pointer). If no error survives, <code>f()</code> is not a target at all.
+                </div>
+                <p>The reasoning is clean: a <code>void</code> function cannot be the thing that failed. If it ran, its work is done. Unlock, put, free and init are almost all <code>void</code>. A function that returns a value can be the failure point, so it does not count.</p>
+                <p>And the beauty of it is that the compiler already proved the types. The tool needs no name list, no <code>__releases()</code> annotation, no per-subsystem cooperation — it just looks at the machine code:</p>
+<pre class="code"><code>mov  %rdi,%r13            r13 = files         (a pointer argument)
+lea  0xc0(%r13),%rdi      rdi = &amp;files-&gt;file_lock   (no load)
+call _raw_spin_unlock     BTF says: void, takes a pointer
+mov  $0xfffffff0,%eax     -EBUSY  — every path here has that call</code></pre>
+                <p><code>do_dup2()</code> therefore ends up with no tag at all: a program cannot attach to it, and the verifier does not have to know why.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-magnifying-glass-chart"></i> How the targets are found</h2>
+                <p>Everything happens at link time, inside a tool the kernel already has. <code>resolve_btfids</code> normally just fixes up BTF IDs; here it grows a second job.</p>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 134" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+                        <title>The link-time scanning pipeline</title>
+                        <desc>Machine code from vmlinux and modules is decoded and analysed by resolve_btfids, which writes a BTF tag listing each function's error values. The verifier reads that tag at program load time.</desc>
+                        <defs>
+                            <marker id="ar3-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="40" width="130" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="105" y="60" font-size="11" fill="#1f2f34" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">vmlinux, *.ko</text>
+                        <text x="105" y="78" font-size="11.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central">GCC or clang</text>
+
+                        <rect x="190" y="40" width="130" height="56" rx="8" fill="#fff4e0" stroke="#d9a441" stroke-width="1"/>
+                        <text x="255" y="60" font-size="10.5" fill="#7a5a1a" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">resolve_btfids</text>
+                        <text x="255" y="78" font-size="11.5" fill="#8a6a2a" text-anchor="middle" dominant-baseline="central">reads the code</text>
+
+                        <rect x="340" y="40" width="130" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="405" y="60" font-size="13" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">BTF tag</text>
+                        <text x="405" y="78" font-size="11.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central">the error list</text>
+
+                        <rect x="490" y="40" width="130" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="555" y="60" font-size="13" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">verifier</text>
+                        <text x="555" y="78" font-size="11.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central">checks R0 at load</text>
+
+                        <path d="M172 68 L188 68" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar3-en)"/>
+                        <path d="M322 68 L338 68" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar3-en)"/>
+                        <path d="M472 68 L488 68" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar3-en)"/>
+                        <text x="340" y="114" font-size="11.5" fill="#8a7c67" text-anchor="middle">decode → data flow → tag</text>
+                    </svg>
+                    <figcaption>One pass at link time produces the list; the verifier consumes it at load time.</figcaption>
+                </figure>
+
+                <p>Three steps inside <code>resolve_btfids</code>:</p>
+                <ol>
+                    <li><b>Decode.</b> LLVM's MC layer decodes the machine code and reports instruction lengths, branches, and which registers each instruction reads and writes.</li>
+                    <li><b>Analyse.</b> A backward data flow pass, deliberately "may" rather than "must" (like a liveness analysis), collects the constants in the range −4095..−1 that can reach the return value register. A forward pass asks whether any path to that return avoids the exception's cleanup call.</li>
+                    <li><b>Tag.</b> Write the surviving set onto the function as a BTF <code>DECL_TAG</code>.</li>
+                </ol>
+<pre class="code"><code>DECL_TAG 'bpf_fmodret_retval:-95,-29,-27,-26,-22,-21,-19,-9,-1'
+    on FUNC 'vfs_fallocate'</code></pre>
+                <p>That tag <i>is</i> the rule, made concrete: these are the ways this function is allowed to fail, and a BPF program may pick any of them or none.</p>
+                <h3>Why machine code instead of compiler IR</h3>
+                <p>Because it is compiler-agnostic and post-inlining. Anton's series used a clang plugin reading LLVM IR — elegant, but clang-only, no LTO, and blind to what GCC actually emitted. Reading the final machine code works for both compilers and after the optimizer has rearranged everything.</p>
+                <p>The price is a hard build dependency: LLVM 17 or newer development headers and libraries must be present on the build host, <i>even for a GCC build</i>. LLVM's C++ API and opcode names churn between releases, so a newer LLVM can hard-fail the build of an older kernel with the option enabled. The series says so openly rather than hiding it.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flask"></i> Does it hold up?</h2>
+                <p>They built an injection harness: one BPF program per tagged function, returning exactly one error at exactly one call site, then ran 530 tests and scripts (mostly kernel selftests) against an x86-64 GCC kernel with KASAN, lockdep, kmemleak and a wide config.</p>
+                <p>4,401 functions in net, fs and mm were exercised with one injection each. <b>50 caused kernel damage</b> — a panic, a BUG, a hang, or a lockdep splat — which is 1.1%. The exception rule removes 27 of those, leaving 23 of 4,111: about <b>one function in 180</b>.</p>
+
+                <table>
+                    <thead>
+                        <tr><th>Area</th><th>Functions tested</th><th>Damage cases</th><th>Rate</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>net</td><td class="num">2,716</td><td class="num">25</td><td class="num">0.9%</td></tr>
+                        <tr><td>fs</td><td class="num">1,307</td><td class="num">18</td><td class="num">1.4%</td></tr>
+                        <tr><td>mm</td><td class="num">378</td><td class="num">7</td><td class="num">1.9%</td></tr>
+                        <tr><td><b>total</b></td><td class="num"><b>4,401</b></td><td class="num"><b>50</b></td><td class="num"><b>1.1%</b></td></tr>
+                    </tbody>
+                </table>
+
+                <p>Two findings make that number more defensible than it first sounds.</p>
+                <p>First, the blast radius is mostly theoretical. Of all 8,027 injections, 48% merely returned an error to user space and 50% did nothing at all. Only a small residue reaches anything that can break.</p>
+                <p>Second, of the 50 damage cases, <b>at most 2 are genuine kernel bugs</b>. The other 48 are the skip-versus-fail artifact — a real failure of <code>f()</code> at that call site would not have produced the damage. That is exactly what the exception targets, and it closes 26 of the 38 skip-caused cases.</p>
+
+                <table>
+                    <thead>
+                        <tr><th>Approach</th><th>Attachable functions</th><th>Damage per injection</th><th>Build must read</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Today's allowlist</td><td class="num">1,290</td><td>not measured</td><td>—</td></tr>
+                        <tr><td>Anton's series</td><td class="num">4,457</td><td class="num">0.2%</td><td>LLVM IR, clang plugin</td></tr>
+                        <tr><td><b>This series</b></td><td class="num"><b>12,096</b></td><td class="num"><b>0.6–0.7%</b></td><td>machine code, LLVM MC</td></tr>
+                    </tbody>
+                </table>
+
+                <p>The honest counterpoint is in the column nobody quotes: <b>Anton's rule is roughly four times safer per function</b>. It just covers a fifth as much — 903 of the 4,111 functions overlap. This series deliberately trades per-function safety for reach, and says so.</p>
+                <p>(Counts vary by compiler and architecture: 12,096 tags in an x86-64 clang kernel, 11,432 for GCC, 10,954 on arm64.)</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-file-invoice-dollar"></i> What it costs</h2>
+                <ul>
+                    <li><b>A Kconfig symbol</b>, <code>CONFIG_BPF_FMODRET_SCAN</code>, with no default and not present in <code>defconfig</code>. <code>allmodconfig</code> and <code>allyesconfig</code> have no BTF, so they cannot enable it either. Nobody gets it by accident.</li>
+                    <li><b>LLVM 17+ development files on every build host</b>, plus a C++17 compiler. Even for GCC builds.</li>
+                    <li><b>Build time:</b> +0.9 s for the tool on vmlinux, after 4.3 s of <code>pahole</code>; +3 ms per Kconfig run.</li>
+                    <li><b>Size:</b> BTF grows from 8.02 MB to 8.24 MB (+2.8%); kernel memory +0.31 MB for the BTF and its index.</li>
+                    <li><b>Architectures:</b> x86-64 and arm64 only.</li>
+                    <li><b>Footprint in the tree:</b> nothing outside BPF's entries in <code>MAINTAINERS</code>. No file of net, fs or mm changes — which is clearly part of the sales pitch, and also means no subsystem maintainer has to review any of it.</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-comments"></i> What a reviewer will push on</h2>
+                <h3>The deny list is missing</h3>
+                <p><b>114 functions still cause kernel damage after the exception</b> — 55 of them in net, fs and mm. The proposed answer is a deny list by name, and that list is <i>not</i> in this series. This is the weakest joint in the argument: a hardcoded list of "do not attach here" is precisely the thing that rots, and it is the same name-matching approach the author criticises in today's <code>security_*()</code> targets — where 47 are SELinux internals, 59 return <code>void</code>, and 12 are hooks BPF LSM refuses outright.</p>
+
+                <h3>Loss of function is a supported feature now</h3>
+                <p>A privileged program can switch off part of netfilter to keep a bug out of reach. That is the intended use, and the author says so plainly. Loading still requires <code>CAP_BPF</code> + <code>CAP_PERFMON</code> or a BPF token, and attaching does not taint the kernel. The position is that this privilege tier is already effectively root.</p>
+                <p>Reasonable people will still note what has changed: the kernel would now have a supported, untainted, documented mechanism for silently disabling kernel functionality at runtime. A deny list is not a security boundary against that — it is a bug list.</p>
+
+                <h3>It is a rework of someone else's work</h3>
+                <p>Anton Protopopov's 18-patch series supplied the idea, the placement in <code>resolve_btfids</code>, the tag format, the verifier check, the tests, and the question that produced the exception rule. Alexei's contribution is the rule itself, the machine-code reader, and the safety data. The attribution throughout is scrupulous, which is worth noting in a discussion that will inevitably be framed as a maintainer overriding a contributor.</p>
+
+                <h3>Scope</h3>
+                <p>The v2 patches that treat the intercepted function's arguments as <i>untrusted</i> pointers were pulled out into a separate series (along with fentry/fexit arguments). So this set widens what you can attach to without, in the same series, tightening what a program can do with the arguments it receives.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> What it actually is</h2>
+                <p>A proposal to turn BPF from something that <i>observes</i> the kernel into a general-purpose, load-time-verified override layer for error returns — with the safety boundary drawn by static analysis over machine code rather than by hand-maintained allowlists.</p>
+                <p>The measured cost is about half a percent of functions being turnable into a crash by someone who already holds BPF privileges. Whether that is acceptable is the real question on the list, and it is not a technical one.</p>
+                <p>Two things will probably change before it lands: the build-time LLVM dependency (it is the objection with no counter-argument), and the missing deny list.</p>
+                <div class="callout callout-info">
+                    <b>For LoongArch specifically:</b> this series does not cover us. The decoder is a per-architecture opcode table — 142 lines for x86-64, 127 for arm64 — plus LLVM MC support for the target. LoongArch would need its own table and its own validation against <code>llvm-mc</code>. Worth watching, not yet worth porting.
+                </div>
+                <p><b>Sources:</b> the cover letter at <a href="https://lore.kernel.org/bpf/20261114051805.683966-1-alexei.starovoitov@gmail.com/" target="_blank" rel="noopener">lore.kernel.org</a>; Anton Protopopov's earlier attempt at <a href="https://lore.kernel.org/bpf/20261113050901.1399091-1-alexei.starovoitov@gmail.com/" target="_blank" rel="noopener">v2 of this series</a>. All numbers above are the author's own measurements, not independently verified.</p>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 简要版</h2>
+                <p>2026 年 11 月 14 日，Alexei Starovoitov 提交了一组补丁。它表面上改动不大，结构上却很大：让内核构建过程自己去发现所有"会返回错误码"的函数，然后允许一个特权 BPF 程序让其中任意一个函数按需失败。</p>
+                <p>今天，BPF 程序大约只能拦截 <b>1,290</b> 个内核函数。这组补丁之后，在一个 x86-64 clang 构建的内核上，这个数字是 <b>12,096</b>。程序可以跳过其中任意一次调用，并把一个该函数"本来就可能返回"的错误码交还给调用者。</p>
+                <div class="callout callout-success">
+                    <b>为什么 LoongFire 关心这个：</b>这和我们为 <a href="2026-11-04-loongfire-xdp-synproxy-cve-2026-98432.html">CVE-2026-98432 做的 XDP SYNPROXY 临时缓解</a>是同一种直觉——伸手进内核的数据包路径，在漏洞代码被触达之前就把危险的那一次调用挡掉。这组补丁问的是一个更一般的问题：如果这件事可以对<i>几乎任何</i>内核函数做，而不只是白名单上的那几十个，会怎样？
+                </div>
+                <p>答案是"可以，但有可测量的代价"。本文剩下的部分讲的就是这个代价。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plug"></i> fmod_ret 程序现在能做什么</h2>
+                <p>BPF 有一种程序类型叫 <code>fmod_ret</code>，即"修改返回值"（function modify return）。它运行在内核函数的入口处、函数体之前。它的返回值不是数据，而是判决：</p>
+                <ul>
+                    <li><b>返回 0</b> —— 让真正的函数跑，调用者拿到函数自己的结果。</li>
+                    <li><b>返回错误码</b> —— 整个跳过这个函数，调用者拿到这个错误码，就像函数自己失败了一样。</li>
+                </ul>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 200" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+                        <title>fmod_ret 程序如何拦截一次内核调用</title>
+                        <desc>调用者调用 vfs_fallocate。BPF 程序先运行。返回 0 则照常执行并使用其返回值；返回错误码则跳过该函数，直接用这个错误码作为结果。</desc>
+                        <defs>
+                            <marker id="ar1-zh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="70" width="190" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="135" y="90" font-size="13.5" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">调用者</text>
+                        <text x="135" y="109" font-size="10.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">err = vfs_fallocate(fd, …)</text>
+
+                        <rect x="280" y="70" width="150" height="56" rx="8" fill="#fff4e0" stroke="#d9a441" stroke-width="1"/>
+                        <text x="355" y="90" font-size="13.5" font-weight="600" fill="#7a5a1a" text-anchor="middle" dominant-baseline="central">fmod_ret 程序</text>
+                        <text x="355" y="109" font-size="11.5" fill="#8a6a2a" text-anchor="middle" dominant-baseline="central">在函数体之前运行</text>
+
+                        <rect x="470" y="34" width="170" height="56" rx="8" fill="#eef7ec" stroke="#3f8f4a" stroke-width="1"/>
+                        <text x="555" y="54" font-size="13.5" font-weight="600" fill="#2f6b38" text-anchor="middle" dominant-baseline="central">返回 0</text>
+                        <text x="555" y="73" font-size="11.5" fill="#3f6b45" text-anchor="middle" dominant-baseline="central">执行函数，取返回值</text>
+
+                        <rect x="470" y="132" width="170" height="56" rx="8" fill="#fdecec" stroke="#c0392b" stroke-width="1"/>
+                        <text x="555" y="152" font-size="11.5" font-weight="600" fill="#9c2b1f" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">返回 -EFBIG</text>
+                        <text x="555" y="171" font-size="11.5" fill="#a3453a" text-anchor="middle" dominant-baseline="central">跳过函数，err = 该值</text>
+
+                        <path d="M232 98 L277 98" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar1-zh)"/>
+                        <path d="M432 98 L468 66" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar1-zh)"/>
+                        <path d="M432 98 L468 154" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar1-zh)"/>
+                    </svg>
+                    <figcaption>一个程序，两种判决。内核函数要么照常被调用，要么根本不被调用。</figcaption>
+                </figure>
+
+                <p>它的本意是一道护栏。cover letter 里给了一段真实程序：</p>
+<pre class="code"><code>SEC("fmod_ret/vfs_fallocate")
+int guard_fallocate(struct file *f, int mode, loff_t off, loff_t len)
+{
+        return len &gt; MAX_LEN ? -EFBIG : 0;
+}</code></pre>
+                <p>如果请求的长度离谱，就用 <code>-EFBIG</code> 拒绝这次调用；如果长度正常，返回 0 让开。函数本身的错误处理完全没有变化——护栏只是让"某一种特定调用"变得不可能发生。</p>
+                <p>问题出在白名单上。今天 <code>fmod_ret</code> 只能挂到大约 1,000 个系统调用入口、<code>security_*()</code> 这类 LSM 钩子，以及另外约 20 个函数上。在一个拥有数万个函数的内核里，这只是一座小岛。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-halved"></i> 为什么有人想要这个</h2>
+                <p>它是针对安全漏洞的紧急刹车。</p>
+                <p>假设 <code>vfs_fallocate</code> 里出了一个"明天就能修好"的漏洞。你不可能今晚给一万台设备打补丁。但你<i>可以</i>加载一个 BPF 程序，让那次特定调用在进入有漏洞的代码之前就失败——一个虚拟补丁，几秒钟内部署完成，真正的修复到位后再撤掉。不用重启，不用重刷固件，不需要维护窗口。</p>
+                <p>问题在于覆盖率。在过去一年里，有 417 个真实修复是"给某个内核函数新增一处失败检查"，其中只有 <b>1%</b> 落在你被允许挂载的函数上。机制存在，实践中几乎无法使用。</p>
+                <p>Anton Protopopov 早先的一组补丁把这个比例提到 17%。这一组声称能做到 50%。</p>
+                <div class="callout callout-info">
+                    <b>注意作者<i>没有</i>主张什么。</b>一个程序关掉 netfilter 的一部分、把漏洞挡在够不着的地方，这是按设计工作。"功能丧失"本身就是特性。这组补丁真正争论的不是"程序能不能关掉内核功能"——当然能——而是它在这么做的同时，会不会把内核<i>弄崩</i>。
+                </div>
+                <p>谁能加载并没有改变：仍然是 <code>CAP_BPF</code> 加 <code>CAP_PERFMON</code>，或者一个 BPF token。挂载不会给内核打上 taint 标记，和今天一样。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-scale-balanced"></i> 规则，以及规则下面的陷阱</h2>
+                <p>规则刻意收得很窄，而它就是这个设计的全部：</p>
+                <div class="callout">
+                    <b>规则。</b>会返回错误码的函数 <code>f()</code> 是目标函数。程序只能返回 <b>0</b>，或者 <b><code>f()</code> 自己会返回的某个错误码</b>。别的都不行。
+                </div>
+                <p>正是后半句让这件事"值得考虑"。没有它，BPF 程序可以凭空造出调用者从未处理过的返回值——从一个只会返回 0 或 <code>-ENOMEM</code> 的函数里返回 <code>-ENOSYS</code>；更糟的是，某个值正好落进调用者 <code>switch</code> 语句的默认分支，而那条分支作者从未测过。</p>
+                <p>所以构建过程会逐个函数算出"哪些错误常量能到达返回值寄存器"，把这个集合存进元数据。校验器在加载时强制执行：每一条退出路径上，R0 必须是 0 或该集合的成员。程序没法在"这个函数怎么失败"上撒谎，因为清单是内核从函数自己的机器码里读出来的。</p>
+                <p>然后就到了陷阱。它足够隐蔽，以至于直接杀死了这个想法最朴素的版本：</p>
+                <div class="callout callout-danger">
+                    <b>跳过函数，不等于函数失败。</b>
+                </div>
+                <p>函数的错误路径通常做了调用者所依赖的事情：解锁、put、释放、拆除。如果函数自己失败，这些事已经做了。如果你跳过它，这些事根本没发生——但调用者依然收到一个看起来完全合理的错误码，然后当清理已经完成一样继续往下走。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-lock"></i> 例外规则</h2>
+                <p>最典型的例子是 <code>fs/file.c</code> 里的 <code>do_dup2()</code>。它由 <code>ksys_dup3()</code> 调用，后者先拿到 <code>files-&gt;file_lock</code>，最后 <code>return do_dup2(…)</code>。而 <code>do_dup2()</code> 内部：</p>
+<pre class="code"><code>static int do_dup2(…) __releases(&amp;files-&gt;file_lock)
+…
+Ebusy:
+        spin_unlock(&amp;files-&gt;file_lock);
+        return -EBUSY;</code></pre>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 262" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+                        <title>跳过函数与让函数失败的差别</title>
+                        <desc>do_dup2 自己失败时会在返回 EBUSY 之前释放文件锁。当 BPF 程序跳过它时，解锁从未执行，锁仍然被持有。</desc>
+                        <defs>
+                            <marker id="ar2-zh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="44" width="290" height="196" rx="12" fill="#eef7ec" stroke="#3f8f4a" stroke-width="1"/>
+                        <text x="60" y="68" font-size="12.5" font-weight="600" fill="#2f6b38" dominant-baseline="central">do_dup2() 自己失败</text>
+                        <rect x="60" y="82" width="250" height="40" rx="8" fill="#ffffff" stroke="#c8dcc6" stroke-width="1"/>
+                        <text x="185" y="102" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">调用者持有 file_lock</text>
+                        <rect x="60" y="132" width="250" height="40" rx="8" fill="#ffffff" stroke="#c8dcc6" stroke-width="1"/>
+                        <text x="185" y="152" font-size="10" fill="#3a3126" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">spin_unlock(&amp;file_lock)</text>
+                        <rect x="60" y="182" width="250" height="40" rx="8" fill="#ffffff" stroke="#c8dcc6" stroke-width="1"/>
+                        <text x="185" y="202" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">返回 -EBUSY，锁已释放</text>
+                        <path d="M185 123 L185 129" fill="none" stroke="#3f8f4a" stroke-width="1.2" marker-end="url(#ar2-zh)"/>
+                        <path d="M185 173 L185 179" fill="none" stroke="#3f8f4a" stroke-width="1.2" marker-end="url(#ar2-zh)"/>
+
+                        <rect x="350" y="44" width="290" height="196" rx="12" fill="#fdecec" stroke="#c0392b" stroke-width="1"/>
+                        <text x="370" y="68" font-size="12.5" font-weight="600" fill="#9c2b1f" dominant-baseline="central">do_dup2() 被跳过</text>
+                        <rect x="370" y="82" width="250" height="40" rx="8" fill="#ffffff" stroke="#e8c4c0" stroke-width="1"/>
+                        <text x="495" y="102" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">调用者持有 file_lock</text>
+                        <rect x="370" y="132" width="250" height="40" rx="8" fill="#fdecec" stroke="#c0392b" stroke-width="1" stroke-dasharray="4 3"/>
+                        <text x="495" y="152" font-size="11.5" fill="#9c2b1f" text-anchor="middle" dominant-baseline="central">解锁从未执行</text>
+                        <rect x="370" y="182" width="250" height="40" rx="8" fill="#ffffff" stroke="#e8c4c0" stroke-width="1"/>
+                        <text x="495" y="202" font-size="11.5" fill="#3a3126" text-anchor="middle" dominant-baseline="central">返回 -EBUSY，锁仍持有</text>
+                        <path d="M495 123 L495 129" fill="none" stroke="#c0392b" stroke-width="1.2" marker-end="url(#ar2-zh)"/>
+                        <path d="M495 173 L495 179" fill="none" stroke="#c0392b" stroke-width="1.2" marker-end="url(#ar2-zh)"/>
+                    </svg>
+                    <figcaption>同样的错误码，两个不同的内核状态。调用者分辨不出区别，而其中一种会死锁。</figcaption>
+                </figure>
+
+                <p>让函数失败，锁会被释放。跳过函数，锁还在——但 <code>dup2()</code> 两种情况都返回 <code>-EBUSY</code>，于是调用者继续走，下一次操作这张文件表时就挂住了。</p>
+                <p>这就是为什么还需要第二条规则：</p>
+                <div class="callout">
+                    <b>例外规则。</b>如果通往 <code>return -E</code> 的每一条路径都调用了一个 <code>void</code> 函数，而该函数的指针参数来自 <code>f()</code> 的某个参数（或 <code>&amp;arg-&gt;member</code>，明确<i>不是</i>解引用载入的指针），那么这个错误码就不被允许。如果没有错误码活下来，<code>f()</code> 就不是目标函数。
+                </div>
+                <p>理由很干净：<code>void</code> 函数不可能是"失败的那一个"。它跑了，它的工作就完成了。解锁、put、释放、初始化，几乎全是 <code>void</code>。而一个带返回值的函数有可能是失败点，所以它不算数。</p>
+                <p>妙处在于，类型信息编译器早就证明过了。工具不需要名字清单，不需要 <code>__releases()</code> 注解，也不需要任何子系统的配合——它只看机器码：</p>
+<pre class="code"><code>mov  %rdi,%r13            r13 = files          （一个指针参数）
+lea  0xc0(%r13),%rdi      rdi = &amp;files-&gt;file_lock   （没有载入）
+call _raw_spin_unlock     BTF 说：返回 void，收一个指针
+mov  $0xfffffff0,%eax     -EBUSY  —— 每条路径上都有这次调用</code></pre>
+                <p>于是 <code>do_dup2()</code> 最终连标签都没有：程序挂不上去，而校验器根本不需要知道原因。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-magnifying-glass-chart"></i> 目标函数是怎么找出来的</h2>
+                <p>全部发生在链接阶段，用的还是内核里已有的那个工具。<code>resolve_btfids</code> 平时只负责修补 BTF ID，这里多了一份工作。</p>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 134" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+                        <title>链接期的扫描流水线</title>
+                        <desc>vmlinux 与模块的机器码由 resolve_btfids 解码并分析，写出记录每个函数错误码集合的 BTF 标签。校验器在程序加载时读取该标签。</desc>
+                        <defs>
+                            <marker id="ar3-zh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="40" width="130" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="105" y="60" font-size="10.5" fill="#1f2f34" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">vmlinux, *.ko</text>
+                        <text x="105" y="78" font-size="11.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central">GCC 或 clang</text>
+
+                        <rect x="190" y="40" width="130" height="56" rx="8" fill="#fff4e0" stroke="#d9a441" stroke-width="1"/>
+                        <text x="255" y="60" font-size="10" fill="#7a5a1a" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">resolve_btfids</text>
+                        <text x="255" y="78" font-size="11.5" fill="#8a6a2a" text-anchor="middle" dominant-baseline="central">读取机器码</text>
+
+                        <rect x="340" y="40" width="130" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="405" y="60" font-size="13" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">BTF 标签</text>
+                        <text x="405" y="78" font-size="11.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central">错误码清单</text>
+
+                        <rect x="490" y="40" width="130" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="555" y="60" font-size="13" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">校验器</text>
+                        <text x="555" y="78" font-size="11.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central">加载时检查 R0</text>
+
+                        <path d="M172 68 L188 68" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar3-zh)"/>
+                        <path d="M322 68 L338 68" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar3-zh)"/>
+                        <path d="M472 68 L488 68" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar3-zh)"/>
+                        <text x="340" y="114" font-size="11.5" fill="#8a7c67" text-anchor="middle">解码 → 数据流分析 → 打标签</text>
+                    </svg>
+                    <figcaption>链接期一趟扫描产出清单，加载期校验器消费它。</figcaption>
+                </figure>
+
+                <p><code>resolve_btfids</code> 里做三件事：</p>
+                <ol>
+                    <li><b>解码。</b>用 LLVM 的 MC 层解码机器码，得到每条指令的长度、分支，以及它读写了哪些寄存器。</li>
+                    <li><b>分析。</b>一趟反向数据流，刻意用"可能"（may）而不是"必定"（must），类似活跃变量分析，收集所有能到达返回值寄存器、且落在 −4095..−1 区间内的常量。再跑一趟正向分析，问"有没有哪条通往该 return 的路径绕开了例外规则要看的清理调用"。</li>
+                    <li><b>打标签。</b>把存活的集合写成函数上的 BTF <code>DECL_TAG</code>。</li>
+                </ol>
+<pre class="code"><code>DECL_TAG 'bpf_fmodret_retval:-95,-29,-27,-26,-22,-21,-19,-9,-1'
+    on FUNC 'vfs_fallocate'</code></pre>
+                <p>这个标签<i>就是</i>规则的具体形式：这些是这个函数被允许的失败方式，BPF 程序可以选其中任意一个，或者一个都不选。</p>
+                <h3>为什么读机器码，而不是编译器 IR</h3>
+                <p>因为它与编译器无关，而且发生在内联之后。Anton 的那组补丁用 clang 插件读 LLVM IR——很优雅，但只支持 clang，不支持 LTO，而且看不见 GCC 实际生成了什么。读最终的机器码，两个编译器都能覆盖，而且是在优化器把一切重排之后。</p>
+                <p>代价是一个硬性的构建依赖：构建主机上必须存在 LLVM 17 或更新的开发头文件和库，<i>哪怕是纯 GCC 构建</i>。LLVM 的 C++ API 和 opcode 名字在版本之间会变，所以一个更新的 LLVM 可能让一个旧内核在这个选项打开时直接构建失败。这组补丁对此说得很坦白，没有藏。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flask"></i> 它站得住脚吗？</h2>
+                <p>作者搭了一套注入测试台：每个被打上标签的函数配一个 BPF 程序，在恰好一个调用点返回恰好一个错误码，然后在一个开了 KASAN、lockdep、kmemleak 和宽配置的 x86-64 GCC 内核上跑 530 个测试与脚本（主要是内核自测）。</p>
+                <p>net、fs、mm 三个目录下 4,401 个函数各注入一次，<b>50 个造成了内核损坏</b>——panic、BUG、卡死，或 lockdep 报告——占 1.1%。例外规则去掉了其中 27 个，剩下 4,111 个里的 23 个：大约<b>每 180 个函数里有 1 个</b>。</p>
+
+                <table>
+                    <thead>
+                        <tr><th>子系统</th><th>测试函数数</th><th>损坏数</th><th>比例</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>net</td><td class="num">2,716</td><td class="num">25</td><td class="num">0.9%</td></tr>
+                        <tr><td>fs</td><td class="num">1,307</td><td class="num">18</td><td class="num">1.4%</td></tr>
+                        <tr><td>mm</td><td class="num">378</td><td class="num">7</td><td class="num">1.9%</td></tr>
+                        <tr><td><b>合计</b></td><td class="num"><b>4,401</b></td><td class="num"><b>50</b></td><td class="num"><b>1.1%</b></td></tr>
+                    </tbody>
+                </table>
+
+                <p>有两个发现让这个数字比初看时更站得住。</p>
+                <p>第一，影响面大部分是理论上的。全部 8,027 次注入里，48% 只是给用户态返回了一个错误，50% 什么也没发生。真正能搞坏东西的只是很小一部分。</p>
+                <p>第二，50 个损坏案例里，<b>最多只有 2 个是内核本身的 bug</b>。其余 48 个都是"跳过 ≠ 失败"的产物——如果 <code>f()</code> 在那个调用点真的自己失败了，并不会造成这种损坏。这正是例外规则瞄准的东西，而它关掉了 38 个"跳过型"案例中的 26 个。</p>
+
+                <table>
+                    <thead>
+                        <tr><th>方案</th><th>可挂载函数</th><th>单次注入损坏率</th><th>构建期需要读</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>今天的白名单</td><td class="num">1,290</td><td>未测量</td><td>—</td></tr>
+                        <tr><td>Anton 的方案</td><td class="num">4,457</td><td class="num">0.2%</td><td>LLVM IR（clang 插件）</td></tr>
+                        <tr><td><b>本方案</b></td><td class="num"><b>12,096</b></td><td class="num"><b>0.6–0.7%</b></td><td>机器码（LLVM MC）</td></tr>
+                    </tbody>
+                </table>
+
+                <p>诚实的反方论据在没人引用的那一列：<b>Anton 的规则按单个函数算，安全性大约是本方案的四倍。</b>只是覆盖面只有五分之一——4,111 个函数里重叠 903 个。本方案是刻意用"单函数安全性"换"覆盖面"，而且它自己也这么说了。</p>
+                <p>（数字随编译器与架构变化：x86-64 clang 内核 12,096 个标签，GCC 11,432 个，arm64 10,954 个。）</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-file-invoice-dollar"></i> 代价是什么</h2>
+                <ul>
+                    <li><b>一个 Kconfig 符号</b>：<code>CONFIG_BPF_FMODRET_SCAN</code>，没有默认值，不在 <code>defconfig</code> 里。<code>allmodconfig</code> 和 <code>allyesconfig</code> 没有 BTF，也开不了。没人会不小心打开它。</li>
+                    <li><b>每台构建主机都要有 LLVM 17+ 的开发文件</b>，外加一个 C++17 编译器。哪怕你是纯 GCC 构建。</li>
+                    <li><b>构建时间：</b>工具在 vmlinux 上多 0.9 秒（在 <code>pahole</code> 的 4.3 秒之后）；每次 Kconfig 运行多 3 毫秒。</li>
+                    <li><b>体积：</b>BTF 从 8.02 MB 涨到 8.24 MB（+2.8%）；内核内存多 0.31 MB（BTF 及其索引）。</li>
+                    <li><b>架构：</b>只支持 x86-64 和 arm64。</li>
+                    <li><b>在代码树里的足迹：</b>除了 <code>MAINTAINERS</code> 里 BPF 自己的条目，什么都没改。net、fs、mm 一行都没动——这显然是推销话术的一部分，也意味着没有任何子系统维护者需要 review 它。</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-comments"></i> 评审会揪住的几个点</h2>
+                <h3>黑名单不见了</h3>
+                <p><b>例外规则之后，仍有 114 个函数能把内核搞坏</b>——其中 55 个在 net、fs、mm。作者给出的答案是"按名字列黑名单"，而这份名单<i>不在这组补丁里</i>。这是整个论证最薄弱的接缝：一份硬编码的"不许挂这里"，恰恰是最容易腐烂的东西；而且这正是作者用来批评今天 <code>security_*()</code> 目标的同一种按名字匹配的做法——那里面 47 个是 SELinux 内部函数，59 个返回 <code>void</code>，12 个是 BPF LSM 直接拒绝的钩子。</p>
+
+                <h3>"功能丧失"现在是被支持的特性</h3>
+                <p>一个特权程序可以关掉 netfilter 的一部分，把漏洞挡在够不着的地方。这就是预期用法，作者说得很明白。加载仍然需要 <code>CAP_BPF</code> + <code>CAP_PERFMON</code> 或一个 BPF token，挂载也不会打 taint 标记。其立场是：这个权限层级本来就等同于 root。</p>
+                <p>但合理的人仍会指出变了什么：内核从此有了一个受支持、不留痕迹、有文档的机制，可以在运行时悄悄关掉内核功能。黑名单挡不住这件事——它只是一份 bug 清单，不是安全边界。</p>
+
+                <h3>这是对别人工作的重写</h3>
+                <p>Anton Protopopov 的 18 个补丁提供了想法、<code>resolve_btfids</code> 这个位置、标签格式、校验器检查、测试，以及那个最终催生例外规则的问题。Alexei 的贡献是规则本身、机器码读取器，以及那套安全数据。全文的署名极其克制——在一场注定会被描述成"维护者压过贡献者"的讨论里，这一点值得记下来。</p>
+
+                <h3>范围</h3>
+                <p>v2 里把被拦截函数的参数当作<i>不可信</i>指针的那几个补丁，被拆到了另一组（和 fentry/fexit 的参数一起）。所以这一组扩大了"能挂到哪里"，但并没有在同一组里收紧"程序能拿这些参数做什么"。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> 它本质上是什么</h2>
+                <p>它要把 BPF 从"<i>观察</i>内核的东西"，变成一层通用的、加载时经过校验的错误返回值覆写层——而且安全边界是用对机器码的静态分析画出来的，不是靠人工维护的白名单。</p>
+                <p>实测代价是：大约 0.5% 的函数，可以被一个已经握有 BPF 特权的人变成一次崩溃。这个代价是否可接受，才是邮件列表上真正的问题，而它不是技术问题。</p>
+                <p>落地之前大概会有两处改动：构建期的 LLVM 依赖（这是唯一没有反方论据的反对意见），以及那份缺失的黑名单。</p>
+                <div class="callout callout-info">
+                    <b>具体到 LoongArch：</b>这组补丁不覆盖我们。解码器是一张按架构划分的 opcode 表——x86-64 142 行、arm64 127 行——外加 LLVM MC 对该目标的支持。LoongArch 需要自己的表，以及对着 <code>llvm-mc</code> 的独立校验。值得关注，但还不值得移植。
+                </div>
+                <p><b>来源：</b><a href="https://lore.kernel.org/bpf/20261114051805.683966-1-alexei.starovoitov@gmail.com/" target="_blank" rel="noopener">lore.kernel.org 上的 cover letter</a>；Anton Protopopov 的早期方案见<a href="https://lore.kernel.org/bpf/20261113050901.1399091-1-alexei.starovoitov@gmail.com/" target="_blank" rel="noopener">本系列的 v2</a>。文中所有数字均来自作者自测，未经独立验证。</p>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
