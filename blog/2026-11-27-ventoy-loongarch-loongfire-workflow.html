@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faster LoongFire Testing with Ventoy on LoongArch · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card pre { background: #f3ece0; padding: .9rem 1.1rem; border-radius: 6px; overflow-x: auto; font-size: .88em; color: #4a2a1a; }
+        .story-card pre code { background: none; padding: 0; color: inherit; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">Faster LoongFire Testing with Ventoy on LoongArch</h1>
+            <h1 data-lang="zh">在龙架构上用 Ventoy 加速 LoongFire 测试</h1>
+            <p class="subtitle" data-lang="en">One Ventoy USB, many LoongFire ISOs — no more dd for every build.</p>
+            <p class="subtitle" data-lang="zh">一个 Ventoy U 盘，多个 LoongFire ISO —— 再也不必为每个构建 dd 写盘。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-11-27</span><span data-lang="zh">2026-11-27</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-microchip"></i>
+                <span data-lang="en">Loongson 3A6000</span><span data-lang="zh">龙芯 3A6000</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">Ventoy</span>
+                <span class="story-tag">LoongArch</span>
+                <span class="story-tag">Loongson 3A6000</span>
+                <span class="story-tag">USB</span>
+                <span class="story-tag">workflow</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> The Short Version</h2>
+                <p>If you develop or test LoongFire images on Loongson hardware, the usual loop is: <code>dd</code> a new ISO onto a USB stick, boot it, repeat for every build. It is slow, and repeatedly writing a full ISO image to the same stick wears out its flash. Ventoy breaks that loop — install it once, then just copy ISOs onto the data partition and pick one from the boot menu.</p>
+                <div class="callout callout-success">
+                    <b>Bottom line:</b> I now use a prebuilt Ventoy tarball with LoongArch64 support from <b>amazingfate</b>, install it once on a Loongson 3A6000 with <code>Ventoy2Disk.sh -i /dev/sdb</code>, and drop LoongFire ISOs on it as they are built. Iteration is much faster, and the USB stick stops taking a full-image write on every test.
+                </div>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-usb"></i> The Workflow</h2>
+                <ol>
+                    <li><b>Get the prebuilt Ventoy tarball.</b> No building required — amazingfate provides a tarball with LoongArch64 support. Mine was <code>ventoy-1.1.18</code>, which includes a native <code>VentoyGUI.loongarch64</code> plus the usual scripts and tools.</li>
+                    <li><b>Install Ventoy to the USB stick once</b>, on the Loongson 3A6000, following the bundled <code>README</code>:
+                        <pre><code>sudo bash Ventoy2Disk.sh -i /dev/sdb</code></pre>
+                        <code>/dev/sdb</code> is the USB device — adjust it to match yours. <code>-i</code> force-installs Ventoy whether or not the disk already has it.
+                    </li>
+                    <li><b>Copy LoongFire ISOs</b> onto the Ventoy USB — as many versions as you like, side by side.</li>
+                    <li><b>Boot the Loongson 3A6000 from the Ventoy USB</b>, pick the LoongFire ISO you want from the Ventoy menu, and install or run it.</li>
+                </ol>
+                <p>Adding a new build is now just a file copy plus a reboot. That is the whole point: no re-<code>dd</code>, no full-image rewrite, no USB wear from repeated flashing.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-code-branch"></i> The Upstream PR</h2>
+                <p>The LoongArch64 support comes from this pull request against Ventoy:</p>
+                <ul>
+                    <li><b>PR:</b> <a href="https://github.com/ventoy/Ventoy/pull/3809" target="_blank">ventoy/Ventoy#3809</a></li>
+                </ul>
+                <p>Main changes in the PR:</p>
+                <ul>
+                    <li>The existing 32 MB EFI partition is not large enough to hold binaries for an additional architecture, so its size is doubled.</li>
+                    <li>GRUB2 and EDK2 are bumped to versions with native LoongArch support from upstream.</li>
+                    <li>The Ventoy code changes are managed as patches.</li>
+                    <li>Debian Trixie is used as the build environment for EDK2 and GRUB2.</li>
+                </ul>
+                <p>Thanks to <b>amazingfate</b> for doing the work to extend Ventoy with LoongArch64 support — and for providing a prebuilt tarball so the rest of us do not have to build it from source.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-triangle-exclamation"></i> One Issue I Hit</h2>
+                <p>LoongFire <b>core205/204</b> ISOs boot and install fine from the Ventoy USB in the default mode. With the <b>core206</b> ISO, however, I have to select <b>Ventoy's GRUB2 mode</b> instead. I am not yet sure why the default mode fails for that particular build — if anyone has an insight, I would like to hear it.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-road"></i> Why the PR Is Not Merged (Yet)</h2>
+                <p>The Ventoy upstream author has LoongArch support on the roadmap, but explained that quite a bit of preparation work needs to happen before the PR can be merged. According to the author, that preparation includes:</p>
+                <ol>
+                    <li>Remove mips64el support.</li>
+                    <li>Remove all patches introduced for mips64el.</li>
+                    <li>Update EDK2 to the latest release with LoongArch support.</li>
+                    <li>Update GRUB 2.04 to GRUB 2.12 — possibly not the official 2.12, but a branch with LoongArch64 support such as the openEuler branch. The author specifically chose 2.12 because GRUB 2.14 removes the Linux kernel handover support, which requires the kernel to be an EFI stub — that would make Ventoy's GRUB2 boot mode unavailable.</li>
+                </ol>
+                <p>So for now, the LoongArch-enabled Ventoy is not in upstream releases. You need a prebuilt tarball from the PR author (as I used) rather than a download from the official Ventoy release page.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> Bottom Line</h2>
+                <p>For LoongFire development on Loongson hardware, the multi-ISO Ventoy approach is a real quality-of-life improvement: faster iteration, less USB wear, and no more <code>dd</code> roulette. Thanks again to amazingfate for the LoongArch64 work and the prebuilt build, and to the Ventoy maintainer for engaging with the PR and laying out a clear path toward eventual upstream support.</p>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 简要版</h2>
+                <p>如果你在龙芯硬件上开发或测试 LoongFire 镜像，通常的循环是：把新的 ISO <code>dd</code> 到 U 盘、启动、每个构建都重来一遍。这既慢，又因为反复写入完整镜像而磨损 U 盘的闪存。Ventoy 打破了这个循环 —— 只需安装一次，之后把 ISO 复制到数据分区，在启动菜单里选一个即可。</p>
+                <div class="callout callout-success">
+                    <b>结论：</b>我现在使用 <b>amazingfate</b> 提供的、带 LoongArch64 支持的预编译 Ventoy 压缩包，在龙芯 3A6000 上用 <code>Ventoy2Disk.sh -i /dev/sdb</code> 安装一次，之后把新构建的 LoongFire ISO 直接放上去。迭代快得多，U 盘也不必每次测试都承受一次完整镜像写入。
+                </div>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-usb"></i> 工作流程</h2>
+                <ol>
+                    <li><b>获取预编译的 Ventoy 压缩包。</b>无需自行构建 —— amazingfate 提供了带 LoongArch64 支持的压缩包。我拿到的是 <code>ventoy-1.1.18</code>，其中包含原生 <code>VentoyGUI.loongarch64</code> 以及常规脚本和工具。</li>
+                    <li><b>在龙芯 3A6000 上，按随包的 <code>README</code> 将 Ventoy 一次性安装到 U 盘：</b>
+                        <pre><code>sudo bash Ventoy2Disk.sh -i /dev/sdb</code></pre>
+                        <code>/dev/sdb</code> 是 U 盘设备，请按实际情况调整。<code>-i</code> 表示无论磁盘是否已安装 Ventoy 都强制安装。
+                    </li>
+                    <li><b>把 LoongFire ISO 复制到 Ventoy U 盘</b> —— 想放多少个版本都可以，并排放置。</li>
+                    <li><b>从 Ventoy U 盘启动龙芯 3A6000</b>，在 Ventoy 菜单里选择想要的 LoongFire ISO，安装或直接运行。</li>
+                </ol>
+                <p>现在添加一个新构建只是复制文件加重启。这正是关键：不必重新 <code>dd</code>，不必重写完整镜像，也不再因反复刷写而磨损 U 盘。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-code-branch"></i> 上游 PR</h2>
+                <p>LoongArch64 支持来自这个针对 Ventoy 的拉取请求：</p>
+                <ul>
+                    <li><b>PR：</b><a href="https://github.com/ventoy/Ventoy/pull/3809" target="_blank">ventoy/Ventoy#3809</a></li>
+                </ul>
+                <p>该 PR 的主要改动：</p>
+                <ul>
+                    <li>现有的 32 MB EFI 分区不足以容纳新增架构的二进制文件，因此将其大小翻倍。</li>
+                    <li>将 GRUB2 和 EDK2 升级到上游带原生龙架构支持的版本。</li>
+                    <li>Ventoy 的代码改动以补丁形式管理。</li>
+                    <li>使用 Debian Trixie 作为 EDK2 和 GRUB2 的构建环境。</li>
+                </ul>
+                <p>感谢 <b>amazingfate</b> 完成扩展 Ventoy 以支持 LoongArch64 的工作 —— 也感谢他提供预编译压缩包，让我们其他人不必从源码构建。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-triangle-exclamation"></i> 我遇到的一个问题</h2>
+                <p>LoongFire <b>core205/204</b> 的 ISO 在 Ventoy U 盘上以默认模式即可正常启动和安装。但 <b>core206</b> 的 ISO 必须改用 <b>Ventoy 的 GRUB2 模式</b>。我还不清楚为什么默认模式对该特定构建不生效 —— 如果有人了解原因，欢迎告诉我。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-road"></i> 为什么该 PR（暂时）未被合并</h2>
+                <p>Ventoy 上游作者已将龙架构支持列入路线图，但解释说在合并该 PR 之前还有相当多的准备工作要做。据作者所述，这些准备工作包括：</p>
+                <ol>
+                    <li>移除 mips64el 支持。</li>
+                    <li>移除所有为 mips64el 引入的补丁。</li>
+                    <li>将 EDK2 更新到带龙架构支持的最新版本。</li>
+                    <li>将 GRUB 2.04 更新到 GRUB 2.12 —— 可能不是官方 2.12，而是带 LoongArch64 支持的分支，例如 openEuler 分支。作者特意选择 2.12，是因为 GRUB 2.14 移除了 Linux 内核交接支持，这要求内核必须是 EFI stub —— 那将使 Ventoy 的 GRUB2 启动模式不可用。</li>
+                </ol>
+                <p>所以目前，带龙架构支持的 Ventoy 尚未进入上游发布。你需要使用 PR 作者提供的预编译压缩包（就像我用的那样），而不是从 Ventoy 官方发布页下载。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> 结论</h2>
+                <p>对于在龙芯硬件上的 LoongFire 开发，多 ISO 的 Ventoy 方案是实实在在的体验提升：迭代更快、U 盘磨损更少，也不必再玩 <code>dd</code> 轮盘赌。再次感谢 amazingfate 的 LoongArch64 工作与预编译构建，也感谢 Ventoy 维护者参与该 PR 的讨论，并给出了通向最终上游支持的清晰路径。</p>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
