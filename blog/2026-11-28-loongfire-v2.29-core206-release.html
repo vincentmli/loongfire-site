@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoongFire v2.29 (Core206) Release Notes · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card pre { background: #f3ece0; padding: .9rem 1.1rem; border-radius: 6px; overflow-x: auto; font-size: .88em; color: #4a2a1a; }
+        .story-card pre code { background: none; padding: 0; color: inherit; }
+        .release-table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: .9em; }
+        .release-table th, .release-table td { border: 1px solid #e6dcc8; padding: .45rem .7rem; text-align: left; color: #3a3126; }
+        .release-table th { background: #f0e4cc; color: #7a5a1a; font-weight: 600; }
+        .release-table tr:nth-child(even) td { background: #fffaf0; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">LoongFire v2.29 (Core206) Release Notes</h1>
+            <h1 data-lang="zh">LoongFire v2.29（Core206）发布说明</h1>
+            <p class="subtitle" data-lang="en">GNU gettext for the web UI, restored XDP features, kernel 7.3.4, and a full IPFire Core206 sync.</p>
+            <p class="subtitle" data-lang="zh">Web 界面迁移到 GNU gettext，恢复 XDP 特性，内核 7.3.4，并完整同步 IPFire Core206。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-11-28</span><span data-lang="zh">2026-11-28</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-tag"></i>
+                <span data-lang="en">v2.29 / core206</span><span data-lang="zh">v2.29 / core206</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">release</span>
+                <span class="story-tag">core206</span>
+                <span class="story-tag">gettext</span>
+                <span class="story-tag">XDP</span>
+                <span class="story-tag">kernel</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> Overview</h2>
+                <p><b>Release Date:</b> November 28, 2026</p>
+                <p>LoongFire v2.29 (Core206) is a major update that syncs with IPFire Core206 upstream changes, brings GNU gettext translation support to the web user interface, restores several LoongFire-specific XDP features, and includes numerous package updates and bug fixes.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-star"></i> Highlights</h2>
+                <ul>
+                    <li>GNU gettext migration for the entire web user interface, replacing the legacy translation system</li>
+                    <li>LoongFire XDP features restored across firewall, DNSBL, IP blocklist, and location-block pages</li>
+                    <li>Kernel updated to 7.3.4 with important LoongArch BPF fixes</li>
+                    <li>Knot Resolver and DHCP lease handling significantly improved</li>
+                    <li>Upstream IPFire Core206 sync for installer, setup, network functions, and more</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plus-circle"></i> New Features &amp; Enhancements</h2>
+
+                <h3>Translation System (GNU gettext)</h3>
+                <ul>
+                    <li><b>Web User Interface:</b> Migrated from the legacy hash-based translation system to GNU gettext. Strings are now translated via <code>_()</code> calls, with translations compiled into <code>/usr/share/locale</code> during configroot build.</li>
+                    <li><b>XDP UI gettext conversion:</b> LoongFire XDP UI pages converted to gettext translation (<code>firewall.cgi</code>, <code>dnsbl.cgi</code>, <code>ipblocklist.cgi</code>, <code>location-block.cgi</code>, <code>optionsfw.cgi</code>, <code>wireguard.cgi</code>).</li>
+                    <li><b>String quality improvements:</b> Title Case for labels, unified spelling of common terms, colons moved into translatable strings, sentences joined with placeholders instead of fragments, translation contexts cleaned up.</li>
+                    <li><b>Language handling:</b> Chinese locales renamed to <code>zh_CN</code>/<code>zh_TW</code>; installer now offers Hungarian, Romanian, and Swedish; Brazilian Portuguese replaces <code>pt_PT</code>; locales fall back to <code>en_US.utf8</code> when invalid.</li>
+                    <li><code>perl-gettext</code> moved into the main system (required by the web UI).</li>
+                </ul>
+
+                <h3>LoongFire-Specific Features Restored</h3>
+                <ul>
+                    <li><code>firewall.cgi</code>: Restored LoongFire XDP SYNPROXY UI (was overwritten by gettext patch)</li>
+                    <li><code>dnsbl.cgi</code>: Restored LoongFire XDP functionality and gettext</li>
+                    <li><code>ipblocklist.cgi</code>: Restored LoongFire XDP acceleration and gettext</li>
+                    <li><code>location-block.cgi</code>: Restored XDP blocking and gettext translation</li>
+                    <li><code>optionsfw.cgi</code>: Restored LoongFire firewall bridge mode option</li>
+                    <li><code>wireguard.cgi</code>: Restored wg0 address enable feature</li>
+                    <li><code>configroot</code>: Restored LoongFire settings (XDP scripts re-added)</li>
+                </ul>
+
+                <h3>Kernel</h3>
+                <ul>
+                    <li>Updated to <b>7.3.4</b> (from 7.3.1)
+                        <ul>
+                            <li>Many important BPF fixes</li>
+                            <li>LoongArch fix: Remove arch-specific <code>__smp_mb__{before,after}_atomic()</code> to comply with LKMM, fixing intermittent soft lockups/panics in <code>hrtimer_cancel()</code> (reported by Vincent Li, fixed by Tiezhu Yang)</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-box-open"></i> Package Updates</h2>
+                <table class="release-table">
+                    <thead>
+                        <tr><th>Package</th><th>Old Version</th><th>New Version</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>clamav</td><td>1.5.2</td><td>1.5.5</td></tr>
+                        <tr><td>nginx</td><td>1.26.2</td><td>1.31.9</td></tr>
+                        <tr><td>llvm-project</td><td>19</td><td>22.1.8</td></tr>
+                        <tr><td>zone-sync</td><td>—</td><td>0.0.3</td></tr>
+                        <tr><td>kernel</td><td>7.3.1</td><td>7.3.4</td></tr>
+                        <tr><td>ca-certificates</td><td>20250317</td><td>20260909</td></tr>
+                    </tbody>
+                </table>
+
+                <h3>ca-certificates</h3>
+                <ul>
+                    <li>Updated <code>certdata.txt</code> to 20260909</li>
+                    <li>Removed compromised root certificates: emSign Root CA - C1, emSign ECC Root CA - C3, emSign ECC Root CA - G3 (eMudhra CA compromise)</li>
+                </ul>
+
+                <h3>zone-sync 0.0.3</h3>
+                <ul>
+                    <li>Now uses IXFR to fetch only zone changes</li>
+                    <li>Tries all addresses of the primary</li>
+                    <li>Fixes crashes and leftover files in zone directory</li>
+                    <li>Man page not built (asciidoc unavailable)</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wrench"></i> Bug Fixes</h2>
+
+                <h3>DHCP &amp; DNS (Knot Resolver)</h3>
+                <ul>
+                    <li><b>DHCP lease cleanup:</b> Expired leases no longer stay in the DNS database forever; cleanup runs after dhcpd starts</li>
+                    <li><b>dhcp-lease:</b> Ignore duplicate addresses (leased + static, or static twice) — fixes #14771</li>
+                    <li><b>dhcp-lease:</b> Replace conflicting entries, harden script, validate addresses/domains, set correct file ownership, new cleanup action</li>
+                    <li><b>knot-resolver:</b> Do not discard cleared rule database when loading hosts — hosts removed/disabled on the hosts page now take effect</li>
+                    <li><b>knot-resolver:</b> Only create PTR records for hosts with PTR enabled — fixes #14371</li>
+                    <li><b>knot-resolver:</b> Pass on queries for unknown leases instead of NXDOMAIN — fixes #14755</li>
+                    <li><b>knot-resolver:</b> Load hints module again to resolve static hosts</li>
+                    <li><b>knot-resolver:</b> Answer leases for all zones and any subnet size (/23, /25 now work)</li>
+                    <li><b>knot-resolver:</b> Send correct NXDOMAIN/NODATA responses for unknown leases</li>
+                    <li><b>knot-resolver:</b> Install leases schema with mode 644 (was 6444, incorrectly setting setuid/setgid)</li>
+                </ul>
+
+                <h3>Networking &amp; Firewall</h3>
+                <ul>
+                    <li><code>network-functions.pl</code>: Don't pass disabled aliases to the firewall</li>
+                    <li><code>network-functions.pl</code>: Merge the two <code>get_aliases()</code> functions</li>
+                    <li><code>network-functions.pl</code>: Fix <code>network_equal()</code> never returning true — fixes routing and firewall groups pages</li>
+                    <li><code>network-functions.pl</code>: Fix <code>is_zone_available()</code> prototype, <code>get_prefix()</code> test assertions</li>
+                    <li>Moved into <code>network-functions.pl</code>: <code>get_aliases()</code>, <code>get_nameservers()</code>, <code>grab_address_from_file()</code>, <code>validfqdn()</code>, <code>validdomainname()</code>, <code>validwildcarddomainname()</code>, <code>validhostname()</code>, <code>validport()</code>, <code>RedIsWireless()</code>, <code>get_red_interface()</code></li>
+                    <li><code>http-client-functions.pl</code>: Fix typo in RFC1918 check (172.16.0.0/12 never considered private)</li>
+                    <li><code>http-client-functions.pl</code>: Move <code>DyndnsServiceSync()</code>, <code>MakeUserAgent()</code>, <code>FetchPublicIP()</code>, <code>GetDyndnsRedIP()</code> here</li>
+                    <li><code>rules.pl</code>: Move <code>get_red_interface()</code> here</li>
+                    <li><code>firewall-lib.pl</code>: Sync from IPFire Core206</li>
+                    <li><code>location-functions.pl</code>: Move <code>validcc()</code> here</li>
+                    <li><code>general-functions.pl</code>: Drop <code>validmac()</code>, <code>validip()</code> (replaced by Network functions)</li>
+                </ul>
+
+                <h3>Ruleset Sources</h3>
+                <ul>
+                    <li>Antiphishing: Fix datasets and add SID information URL</li>
+                    <li>ThreatFox: Require Auth-Key for downloads (abuse.ch change since Oct 21, 2026) — fixes bug #14664</li>
+                </ul>
+
+                <h3>Installer &amp; Setup</h3>
+                <ul>
+                    <li><code>install-bootloader</code>: Do not register boot entries on RAID — fixes #14746</li>
+                    <li>installer: Don't add graphics drivers (reduces installer size by ~250 MiB)</li>
+                    <li>installer: Use console font with all Romanian letters (LatArCyrHeb-16)</li>
+                    <li>setup: Fall back to a locale that exists</li>
+                    <li>setup/installer: Remove unused Makefile; remove languages with no/minimal translation</li>
+                </ul>
+
+                <h3>Build System</h3>
+                <ul>
+                    <li><code>make.sh</code>: Do not store Go cache in shared ccache (noexec mount causes permission denied)</li>
+                    <li><code>make.sh</code>: Align status tags when output is not a terminal</li>
+                    <li>flashrom: Fix build error on x86_64</li>
+                    <li>grub: Sync rootfile from IPFire Core206 (fix <code>@ARCH@</code> placeholder)</li>
+                    <li>perl-gettext: Stop building as separate package (in main system); revert "Remove dist" to sync with Core206</li>
+                </ul>
+
+                <h3>Other</h3>
+                <ul>
+                    <li><code>credits.cgi</code>: Fix names of some authors</li>
+                    <li><code>perl-File-ReadBackwards</code>: Move from package into main system (fixes <code>pakfire.cgi</code> on systems without proxy-accounting)</li>
+                    <li>Drop <code>protocols.pl</code> (unused static copy of <code>/etc/protocols</code>)</li>
+                    <li>Remove what is left of the old translation system (libsmooth Makefile, <code>lang.pl</code> placeholder, <code>/var/ipfire/langs</code>)</li>
+                    <li>stage2: Replace <code>/etc/issue</code> IPFire site with LoongFire</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-sync-alt"></i> Upstream Sync from IPFire Core206</h2>
+                <p>The following components were synced from IPFire Core206:</p>
+                <ul>
+                    <li>installer</li>
+                    <li>setup</li>
+                    <li><code>network-functions.pl</code></li>
+                    <li><code>http-client-functions.pl</code></li>
+                    <li><code>firewall-lib.pl</code></li>
+                    <li>ruleset-sources</li>
+                    <li>ca-certificates</li>
+                    <li>configroot</li>
+                    <li>grub rootfile</li>
+                    <li>web-user-interface (gettext migration)</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-info-circle"></i> Known Issues / Notes</h2>
+                <ul>
+                    <li><code>zone-sync</code> man page is not built (asciidoc not available in build environment)</li>
+                    <li><code>perl-gettext</code> build log may need removal if rebuilding setup/installer/cdrom (workaround documented in commit history)</li>
+                    <li>After gettext conversion, rebuild steps: <code>./make.sh lang</code> → remove <code>log_loongarch64/web-user-interface-ipfire</code> and <code>log_loongarch64/configroot</code> → <code>./make.sh build</code></li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-award"></i> Credits</h2>
+                <p><b>LoongFire maintainer:</b> Vincent Li</p>
+                <p>Upstream IPFire contributors whose work is included:</p>
+                <ul>
+                    <li>Michael Tremer</li>
+                    <li>Adolf Belka</li>
+                    <li>Adam Gibbons</li>
+                    <li>Julio Lira</li>
+                    <li>Stefan Schantl</li>
+                    <li>Tiezhu Yang (LoongArch kernel fix)</li>
+                </ul>
+                <p>Reported-by: Vincent Li (LoongArch BPF <code>timer_lockup</code> issue)</p>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 概述</h2>
+                <p><b>发布日期：</b>2026 年 11 月 28 日</p>
+                <p>LoongFire v2.29（Core206）是一次重大更新：同步 IPFire Core206 上游改动，为 Web 用户界面引入 GNU gettext 翻译支持，恢复多项 LoongFire 特有的 XDP 特性，并包含大量软件包更新与缺陷修复。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-star"></i> 亮点</h2>
+                <ul>
+                    <li>整个 Web 用户界面迁移到 GNU gettext，取代旧的翻译系统</li>
+                    <li>在防火墙、DNSBL、IP 黑名单与地区封锁页面恢复 LoongFire XDP 特性</li>
+                    <li>内核更新到 7.3.4，包含重要的龙架构 BPF 修复</li>
+                    <li>Knot Resolver 与 DHCP 租约处理显著改进</li>
+                    <li>同步上游 IPFire Core206 的安装程序、setup、网络函数等</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plus-circle"></i> 新特性与改进</h2>
+
+                <h3>翻译系统（GNU gettext）</h3>
+                <ul>
+                    <li><b>Web 用户界面：</b>从基于哈希的旧翻译系统迁移到 GNU gettext。字符串现在通过 <code>_()</code> 调用翻译，译文在 configroot 构建时编译到 <code>/usr/share/locale</code>。</li>
+                    <li><b>XDP UI 的 gettext 转换：</b>LoongFire XDP UI 页面转换为 gettext 翻译（<code>firewall.cgi</code>、<code>dnsbl.cgi</code>、<code>ipblocklist.cgi</code>、<code>location-block.cgi</code>、<code>optionsfw.cgi</code>、<code>wireguard.cgi</code>）。</li>
+                    <li><b>字符串质量改进：</b>标签采用标题大小写，统一常用术语拼写，冒号移入可翻译字符串，句子通过占位符而非片段拼接，清理翻译上下文。</li>
+                    <li><b>语言处理：</b>中文区域设置更名为 <code>zh_CN</code>/<code>zh_TW</code>；安装程序新增匈牙利语、罗马尼亚语和瑞典语；巴西葡萄牙语取代 <code>pt_PT</code>；区域设置无效时回退到 <code>en_US.utf8</code>。</li>
+                    <li><code>perl-gettext</code> 移入主系统（Web UI 所需）。</li>
+                </ul>
+
+                <h3>恢复 LoongFire 特有特性</h3>
+                <ul>
+                    <li><code>firewall.cgi</code>：恢复 LoongFire XDP SYNPROXY UI（此前被 gettext 补丁覆盖）</li>
+                    <li><code>dnsbl.cgi</code>：恢复 LoongFire XDP 功能与 gettext</li>
+                    <li><code>ipblocklist.cgi</code>：恢复 LoongFire XDP 加速与 gettext</li>
+                    <li><code>location-block.cgi</code>：恢复 XDP 拦截与 gettext 翻译</li>
+                    <li><code>optionsfw.cgi</code>：恢复 LoongFire 防火墙桥接模式选项</li>
+                    <li><code>wireguard.cgi</code>：恢复 wg0 地址启用功能</li>
+                    <li><code>configroot</code>：恢复 LoongFire 设置（重新加入 XDP 脚本）</li>
+                </ul>
+
+                <h3>内核</h3>
+                <ul>
+                    <li>更新到 <b>7.3.4</b>（原 7.3.1）
+                        <ul>
+                            <li>多项重要的 BPF 修复</li>
+                            <li>龙架构修复：移除架构特定的 <code>__smp_mb__{before,after}_atomic()</code> 以符合 LKMM，修复 <code>hrtimer_cancel()</code> 中间歇性软锁死/panic（由 Vincent Li 报告，Tiezhu Yang 修复）</li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-box-open"></i> 软件包更新</h2>
+                <table class="release-table">
+                    <thead>
+                        <tr><th>软件包</th><th>旧版本</th><th>新版本</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>clamav</td><td>1.5.2</td><td>1.5.5</td></tr>
+                        <tr><td>nginx</td><td>1.26.2</td><td>1.31.9</td></tr>
+                        <tr><td>llvm-project</td><td>19</td><td>22.1.8</td></tr>
+                        <tr><td>zone-sync</td><td>—</td><td>0.0.3</td></tr>
+                        <tr><td>kernel</td><td>7.3.1</td><td>7.3.4</td></tr>
+                        <tr><td>ca-certificates</td><td>20250317</td><td>20260909</td></tr>
+                    </tbody>
+                </table>
+
+                <h3>ca-certificates</h3>
+                <ul>
+                    <li><code>certdata.txt</code> 更新到 20260909</li>
+                    <li>移除已泄露的根证书：emSign Root CA - C1、emSign ECC Root CA - C3、emSign ECC Root CA - G3（eMudhra CA 泄露事件）</li>
+                </ul>
+
+                <h3>zone-sync 0.0.3</h3>
+                <ul>
+                    <li>现在使用 IXFR 仅获取区域变更</li>
+                    <li>尝试主服务器的所有地址</li>
+                    <li>修复崩溃以及区域目录中的残留文件</li>
+                    <li>未构建 man 手册（缺少 asciidoc）</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wrench"></i> 缺陷修复</h2>
+
+                <h3>DHCP 与 DNS（Knot Resolver）</h3>
+                <ul>
+                    <li><b>DHCP 租约清理：</b>过期租约不再永久留在 DNS 数据库中；清理在 dhcpd 启动后运行</li>
+                    <li><b>dhcp-lease：</b>忽略重复地址（租约 + 静态，或静态重复）——修复 #14771</li>
+                    <li><b>dhcp-lease：</b>替换冲突条目，加固脚本，校验地址/域名，设置正确的文件属主，新增清理操作</li>
+                    <li><b>knot-resolver：</b>加载 hosts 时不再丢弃已清空的规则数据库 —— 在 hosts 页面移除/禁用的主机现在会生效</li>
+                    <li><b>knot-resolver：</b>仅为启用了 PTR 的主机创建 PTR 记录 —— 修复 #14371</li>
+                    <li><b>knot-resolver：</b>未知租约的查询改为转发而非返回 NXDOMAIN —— 修复 #14755</li>
+                    <li><b>knot-resolver：</b>重新加载 hints 模块以解析静态主机</li>
+                    <li><b>knot-resolver：</b>为所有区域和任意子网大小应答租约（/23、/25 现在可用）</li>
+                    <li><b>knot-resolver：</b>对未知租约返回正确的 NXDOMAIN/NODATA 响应</li>
+                    <li><b>knot-resolver：</b>leases schema 以 644 模式安装（原为 6444，错误地设置了 setuid/setgid）</li>
+                </ul>
+
+                <h3>网络与防火墙</h3>
+                <ul>
+                    <li><code>network-functions.pl</code>：不再把已禁用的别名传给防火墙</li>
+                    <li><code>network-functions.pl</code>：合并两个 <code>get_aliases()</code> 函数</li>
+                    <li><code>network-functions.pl</code>：修复 <code>network_equal()</code> 永不返回 true —— 修复路由与防火墙组页面</li>
+                    <li><code>network-functions.pl</code>：修复 <code>is_zone_available()</code> 原型、<code>get_prefix()</code> 测试断言</li>
+                    <li>移入 <code>network-functions.pl</code>：<code>get_aliases()</code>、<code>get_nameservers()</code>、<code>grab_address_from_file()</code>、<code>validfqdn()</code>、<code>validdomainname()</code>、<code>validwildcarddomainname()</code>、<code>validhostname()</code>、<code>validport()</code>、<code>RedIsWireless()</code>、<code>get_red_interface()</code></li>
+                    <li><code>http-client-functions.pl</code>：修复 RFC1918 检查中的笔误（172.16.0.0/12 从未被视为私有）</li>
+                    <li><code>http-client-functions.pl</code>：将 <code>DyndnsServiceSync()</code>、<code>MakeUserAgent()</code>、<code>FetchPublicIP()</code>、<code>GetDyndnsRedIP()</code> 移到这里</li>
+                    <li><code>rules.pl</code>：将 <code>get_red_interface()</code> 移到这里</li>
+                    <li><code>firewall-lib.pl</code>：同步自 IPFire Core206</li>
+                    <li><code>location-functions.pl</code>：将 <code>validcc()</code> 移到这里</li>
+                    <li><code>general-functions.pl</code>：移除 <code>validmac()</code>、<code>validip()</code>（由 Network 函数替代）</li>
+                </ul>
+
+                <h3>规则集来源</h3>
+                <ul>
+                    <li>Antiphishing：修复数据集并添加 SID 信息 URL</li>
+                    <li>ThreatFox：下载需要 Auth-Key（abuse.ch 自 2026 年 10 月 21 日起变更）——修复 bug #14664</li>
+                </ul>
+
+                <h3>安装程序与 setup</h3>
+                <ul>
+                    <li><code>install-bootloader</code>：不在 RAID 上注册启动项 —— 修复 #14746</li>
+                    <li>安装程序：不添加显卡驱动（安装镜像体积减少约 250 MiB）</li>
+                    <li>安装程序：使用包含全部罗马尼亚字母的控制台字体（LatArCyrHeb-16）</li>
+                    <li>setup：回退到存在的区域设置</li>
+                    <li>setup/安装程序：移除未使用的 Makefile；移除无翻译/翻译极少的语言</li>
+                </ul>
+
+                <h3>构建系统</h3>
+                <ul>
+                    <li><code>make.sh</code>：不将 Go 缓存存入共享 ccache（noexec 挂载导致权限拒绝）</li>
+                    <li><code>make.sh</code>：输出不是终端时对齐状态标签</li>
+                    <li>flashrom：修复 x86_64 上的构建错误</li>
+                    <li>grub：从 IPFire Core206 同步 rootfile（修复 <code>@ARCH@</code> 占位符）</li>
+                    <li>perl-gettext：不再作为独立软件包构建（并入主系统）；回退 "Remove dist" 以与 Core206 同步</li>
+                </ul>
+
+                <h3>其他</h3>
+                <ul>
+                    <li><code>credits.cgi</code>：修正部分作者姓名</li>
+                    <li><code>perl-File-ReadBackwards</code>：从软件包移入主系统（修复无 proxy-accounting 系统上的 <code>pakfire.cgi</code>）</li>
+                    <li>移除 <code>protocols.pl</code>（<code>/etc/protocols</code> 的未使用静态副本）</li>
+                    <li>移除旧翻译系统的残留（libsmooth Makefile、<code>lang.pl</code> 占位符、<code>/var/ipfire/langs</code>）</li>
+                    <li>stage2：将 <code>/etc/issue</code> 中的 IPFire 站点替换为 LoongFire</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-sync-alt"></i> 同步自 IPFire Core206 上游</h2>
+                <p>以下组件同步自 IPFire Core206：</p>
+                <ul>
+                    <li>installer</li>
+                    <li>setup</li>
+                    <li><code>network-functions.pl</code></li>
+                    <li><code>http-client-functions.pl</code></li>
+                    <li><code>firewall-lib.pl</code></li>
+                    <li>ruleset-sources</li>
+                    <li>ca-certificates</li>
+                    <li>configroot</li>
+                    <li>grub rootfile</li>
+                    <li>web-user-interface（gettext 迁移）</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-info-circle"></i> 已知问题 / 备注</h2>
+                <ul>
+                    <li><code>zone-sync</code> 的 man 手册未构建（构建环境缺少 asciidoc）</li>
+                    <li>若重新构建 setup/installer/cdrom，可能需要删除 <code>perl-gettext</code> 构建日志（变通方法见提交历史）</li>
+                    <li>gettext 转换后，重新构建步骤：<code>./make.sh lang</code> → 删除 <code>log_loongarch64/web-user-interface-ipfire</code> 与 <code>log_loongarch64/configroot</code> → <code>./make.sh build</code></li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-award"></i> 致谢</h2>
+                <p><b>LoongFire 维护者：</b>Vincent Li</p>
+                <p>本版本包含以下 IPFire 上游贡献者的工作：</p>
+                <ul>
+                    <li>Michael Tremer</li>
+                    <li>Adolf Belka</li>
+                    <li>Adam Gibbons</li>
+                    <li>Julio Lira</li>
+                    <li>Stefan Schantl</li>
+                    <li>Tiezhu Yang（龙架构内核修复）</li>
+                </ul>
+                <p>报告者：Vincent Li（龙架构 BPF <code>timer_lockup</code> 问题）</p>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
