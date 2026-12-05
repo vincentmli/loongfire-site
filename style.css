@@ -780,3 +780,15 @@ a.feature-card:hover {
         margin: 1.2rem 0 2rem;
     }
 }
+
+/* Highlight the current top-level nav item (e.g. Hardware page) */
+.nav-link.active {
+    color: #a35f1a;
+    font-weight: 600;
+    border-bottom: 2px solid #a35f1a;
+    padding-bottom: 2px;
+}
+
+.nav-link.active i {
+    color: #a35f1a;
+}

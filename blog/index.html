@@ -53,44 +53,53 @@
         </button>
     </header>
 
-    <nav class="navbar">
-        <ul class="nav-menu">
-            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
-            <li class="nav-item dropdown">
-                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
-                <div class="dropdown-content">
-                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
-                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
-                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
-                </div>
-            </li>
-            <li class="nav-item dropdown">
-                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
-                <div class="dropdown-content">
-                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
-                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
-                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
-                </div>
-            </li>
-            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
-            <li class="nav-item dropdown">
-                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
-                <div class="dropdown-content">
-                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
-                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
-                </div>
-            </li>
-            <li class="nav-item dropdown">
-                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
-                <div class="dropdown-content">
-                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
-                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
-                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
-                </div>
-            </li>
-            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
-        </ul>
-    </nav>
+<nav class="navbar">
+    <ul class="nav-menu">
+        <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+
+        <!-- About dropdown (Project + Team only) -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+            <div class="dropdown-content">
+                <a href="../project.html"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                <a href="../team.html"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+            </div>
+        </li>
+
+        <!-- Hardware top-level link -->
+        <li class="nav-item"><a href="../loongarch-port.html" class="nav-link"><i class="fas fa-microchip"></i> <span data-lang="en">Hardware</span><span data-lang="zh">硬件</span></a></li>
+
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Github</span><span data-lang="zh">Github</span></a>
+            <div class="dropdown-content">
+                <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                <a href="https://gitee.com/loongfire" target="_blank"><span data-lang="en">Gitee</span><span data-lang="zh">Gitee</span></a>
+            </div>
+        </li>
+
+        <!-- Blog: current page, highlighted; link stays inside blog/ -->
+        <li class="nav-item"><a href="index.html" class="nav-link active"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+            <div class="dropdown-content">
+                <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+            </div>
+        </li>
+
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+            <div class="dropdown-content">
+                <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+            </div>
+        </li>
+
+        <li class="nav-item"><a href="../index.html#contactSection" class="nav-link" id="contactNavLink"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+    </ul>
+</nav>
 
     <main class="blog-wrap">
         <div class="blog-hero">
