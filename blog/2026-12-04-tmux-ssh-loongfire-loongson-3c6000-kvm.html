@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How tmux (and a Timely AI Suggestion) Helped Me Build LoongFire on a Loongson 3C6000 KVM · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card pre { background: #f3ece0; padding: .9rem 1.1rem; border-radius: 6px; overflow-x: auto; font-size: .88em; color: #4a2a1a; }
+        .story-card pre code { background: none; padding: 0; color: inherit; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">How tmux (and a Timely AI Suggestion) Helped Me Build LoongFire on a Loongson 3C6000 KVM</h1>
+            <h1 data-lang="zh">tmux（以及一次及时的 AI 建议）如何帮我完成龙芯 3C6000 KVM 上的 LoongFire 构建</h1>
+            <p class="subtitle" data-lang="en">A short story about SSH keepalives, terminal multiplexers, and long builds.</p>
+            <p class="subtitle" data-lang="zh">一段关于 SSH 保活、终端复用器与长时间构建的短故事。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-04</span><span data-lang="zh">2026-12-04</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-microchip"></i>
+                <span data-lang="en">Loongson 3C6000</span><span data-lang="zh">龙芯 3C6000</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">tmux</span>
+                <span class="story-tag">SSH</span>
+                <span class="story-tag">LoongArch</span>
+                <span class="story-tag">Loongson 3C6000</span>
+                <span class="story-tag">build</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-seedling"></i> Background: LoongFire and the LoongFans Community</h2>
+                <p>I've been working on a project called <b>LoongFire</b> — something I care about enough to spend hours of compile time on. The good news: the <b>LoongFans community</b> generously offered me a KVM virtual machine running on a <b>Loongson 3C6000</b>, which gave me a real LoongArch environment to build and test on. That's a huge deal — native hardware, not emulation, and a community that actually wants the project to succeed.</p>
+                <p>The catch, as anyone who has built a large project knows, is that building LoongFire takes a long time. We're talking hours of <code>make</code>. And I access that KVM guest the only way you reasonably can: over SSH.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plug"></i> The Problem: SSH Sessions Don't Live Forever</h2>
+                <p>Here's the scenario that kept biting me:</p>
+                <ol>
+                    <li>I SSH into the KVM VM on the Loongson 3C6000.</li>
+                    <li>I kick off the build.</li>
+                    <li>I step away from my SSH client machine — lunch, a meeting, sleep.</li>
+                    <li>I come back to find the SSH session closed… and the build interrupted.</li>
+                </ol>
+                <p><b>The good news:</b> LoongFire's build is incremental. When I re-login and re-run the build, it picks up from the interrupted stage and continues — it doesn't rebuild everything from scratch. That saved me from total disaster more than once.</p>
+                <p><b>The bad news:</b> it was still a real interruption. The build stopped mid-flight, I had to notice the session had died, reconnect, and restart the build to get it going again. Either way, I lost time and attention — the build only progressed while I was actively connected, and any window where I was away was dead time for the compile.</p>
+                <p>So the goal wasn't "survive a total rebuild" — the build system already handled that gracefully. The goal was to stop the build from being interrupted in the first place, so hours of unattended compile time actually get used.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-question-circle"></i> The Question I Asked DeepSeek</h2>
+                <p>I knew SSH had keepalive settings, so my first instinct was to tune those. I asked:</p>
+                <div class="callout callout-info">
+                    "what is the setting to ssh session alive between sshd server and ssh client, when I ssh into server, I need to run make that last a few hours, I would like to keep the ssh alive so the build is not interrupted"
+                </div>
+                <p>The answer was straightforward — and worth writing down, because it's genuinely useful.</p>
+                <p>On the client (<code>~/.ssh/config</code>):</p>
+                <pre><code>Host *
+    ServerAliveInterval 60
+    ServerAliveCountMax 5</code></pre>
+                <p>On the server (<code>/etc/ssh/sshd_config</code>, then <code>sudo systemctl restart sshd</code>):</p>
+                <pre><code>ClientAliveInterval 60
+ClientAliveCountMax 5</code></pre>
+                <p>These settings make both ends send periodic keepalive messages, which prevents intermediate firewalls and NAT devices from dropping an idle-looking connection. Configuring both sides is the belt-and-suspenders approach.</p>
+                <p>But there was a crucial caveat in the answer that turned out to be the real breakthrough: keepalives protect against idle timeouts, not against a heavy build starving the connection, and definitely not against your laptop sleeping or your Wi-Fi dropping. For a multi-hour compile, the answer said, the reliable method is a terminal multiplexer — <code>tmux</code> or <code>screen</code>. That was the moment the lightbulb went on.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-window-restore"></i> tmux to the Rescue</h2>
+                <p>The workflow is simple, and it changed everything for me.</p>
+                <p>Start a named session on the VM:</p>
+                <pre><code>tmux new -s loongfire</code></pre>
+                <p>Run the build inside it. Then detach with <kbd>Ctrl + b</kbd>, then <kbd>d</kbd>. I can now close my laptop, lose Wi-Fi, or walk away for hours — the <code>make</code> keeps running on the KVM guest, because it's owned by the tmux server on the remote machine, not by my SSH session.</p>
+                <p>Reattach when I'm back:</p>
+                <pre><code>tmux ls
+tmux attach -t loongfire</code></pre>
+                <p>And there's my build, exactly where I left it. If the compile finished, I see the result. If it's still going, I see the progress. Either way, nothing was interrupted.</p>
+                <p>I also picked up the cleanup commands along the way, which are worth keeping handy:</p>
+                <ul>
+                    <li><code>tmux kill-session -t loongfire</code> — delete a specific session (⚠️ kills everything running in it).</li>
+                    <li><code>tmux kill-session -a</code> — delete all other sessions, keep the current one.</li>
+                    <li><code>tmux kill-server</code> — nuke every session on the machine (use with care).</li>
+                </ul>
+                <p>The key discipline: detach (<kbd>Ctrl + b</kbd>, <kbd>d</kbd>) when you just want to leave; kill only when you're truly done.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-graduation-cap"></i> What I Actually Learned</h2>
+                <p>Three things, in ascending order of importance:</p>
+                <ol>
+                    <li><b>Keepalives are necessary but not sufficient.</b> They stop idle disconnects, but they can't save you from a sleeping laptop or a flaky network. Tune both <code>sshd</code> and the client — but don't rely on them alone.</li>
+                    <li><b>A terminal multiplexer is the real fix.</b> tmux decouples the long-running process from the SSH session. The build lives on the server; my connection becomes disposable. Even though LoongFire's incremental build meant a dropped session was recoverable, tmux meant it was never interrupted at all — the compile kept making progress while I was away, instead of waiting for me to come back and restart it. This is the correct architecture for any long-running remote job.</li>
+                    <li><b>Asking the right question is the whole game.</b> The AI's suggestion to use tmux only landed because the question was framed clearly enough — long build, SSH drops when I'm away — for the real solution to surface.</li>
+                </ol>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-heart"></i> Thanks</h2>
+                <p>Thanks to the <b>LoongFans community</b> for the KVM VM on the Loongson 3C6000 — building LoongFire on real LoongArch hardware is a privilege, and the community's generosity is what makes projects like this possible. And thanks to the well-timed suggestion that turned a recurring hours-long frustration into a one-line <code>tmux new -s loongfire</code>.</p>
+                <div class="callout callout-success">
+                    If you're building anything long-running over SSH: stop fighting the connection. Detach from it. Even if your build is incremental and can resume after a drop, tmux means it never has to resume at all — it just keeps going. Your <code>make</code> will thank you.
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-seedling"></i> 背景：LoongFire 与 LoongFans 社区</h2>
+                <p>我一直在做一个名为 <b>LoongFire</b> 的项目——它值得我投入数小时的编译时间。好消息是：<b>LoongFans 社区</b>慷慨地提供了一台运行在<b>龙芯 3C6000</b> 上的 KVM 虚拟机，给了我一个真实的龙架构环境来构建和测试。这意义重大——是原生硬件而非模拟，而且有一个真心希望项目成功的社区。</p>
+                <p>但正如任何构建过大型项目的人所知，问题在于：构建 LoongFire 耗时很长。我们说的是数小时的 <code>make</code>。而我访问这台 KVM 虚拟机的方式，也是唯一合理的方式：通过 SSH。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plug"></i> 问题：SSH 会话不会永存</h2>
+                <p>下面这个场景反复困扰着我：</p>
+                <ol>
+                    <li>我 SSH 登录到龙芯 3C6000 上的 KVM 虚拟机。</li>
+                    <li>启动构建。</li>
+                    <li>离开我的 SSH 客户端机器——去吃午饭、开会、睡觉。</li>
+                    <li>回来后发现 SSH 会话已关闭……构建也被中断了。</li>
+                </ol>
+                <p><b>好消息：</b>LoongFire 的构建是增量式的。重新登录并重新运行构建时，它会从中断的阶段继续，而不是从头重建。这不止一次让我免于全盘重来。</p>
+                <p><b>坏消息：</b>这仍然是一次真实的中断。构建在途中停止，我必须注意到会话已死、重新连接、再重启构建才能继续。无论哪种方式，我都损失了时间和注意力——构建只在我主动连接时推进，任何我离开的窗口都是编译的死时间。</p>
+                <p>所以目标不是"在彻底重建中幸存"——构建系统已经优雅地处理了这一点。目标是<em>从一开始就不让构建被中断</em>，让数小时无人值守的编译时间真正被利用起来。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-question-circle"></i> 我问 DeepSeek 的问题</h2>
+                <p>我知道 SSH 有保活设置，所以第一反应是调整它们。我问：</p>
+                <div class="callout callout-info">
+                    "what is the setting to keep ssh session alive between sshd server and ssh client, when I ssh into server, I need to run make that last a few hours, I would like to keep the ssh alive so the build is not interrupted"
+                </div>
+                <p>答案很直接——值得记录下来，因为它确实有用。</p>
+                <p>客户端（<code>~/.ssh/config</code>）：</p>
+                <pre><code>Host *
+    ServerAliveInterval 60
+    ServerAliveCountMax 5</code></pre>
+                <p>服务端（<code>/etc/ssh/sshd_config</code>，然后 <code>sudo systemctl restart sshd</code>）：</p>
+                <pre><code>ClientAliveInterval 60
+ClientAliveCountMax 5</code></pre>
+                <p>这些设置让两端定期发送保活消息，防止中间防火墙和 NAT 设备丢弃看似空闲的连接。两端都配置是"双保险"的做法。</p>
+                <p>但答案中有一个关键提醒，后来成了真正的突破口：保活能防止空闲超时，但不能防止繁重的构建让连接"饿死"，更不能防止你的笔记本休眠或 Wi-Fi 断开。答案说，对于数小时的编译，可靠的方法是使用终端复用器——<code>tmux</code> 或 <code>screen</code>。那一刻，我豁然开朗。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-window-restore"></i> tmux 来救场</h2>
+                <p>工作流程很简单，却改变了一切。</p>
+                <p>在虚拟机上启动一个命名会话：</p>
+                <pre><code>tmux new -s loongfire</code></pre>
+                <p>在其中运行构建。然后用 <kbd>Ctrl + b</kbd>，再按 <kbd>d</kbd> 分离。我现在可以合上笔记本、断开 Wi-Fi，或离开数小时——<code>make</code> 会继续在 KVM 虚拟机上运行，因为它归属于远程机器上的 tmux 服务器，而不是我的 SSH 会话。</p>
+                <p>回来时重新连接：</p>
+                <pre><code>tmux ls
+tmux attach -t loongfire</code></pre>
+                <p>我的构建就在那里，和我离开时一模一样。如果编译已完成，我能看到结果；如果还在进行，我能看到进度。无论哪种，都没有被中断。</p>
+                <p>我也顺带掌握了清理命令，值得随手记下：</p>
+                <ul>
+                    <li><code>tmux kill-session -t loongfire</code> —— 删除指定会话（⚠️ 会杀掉其中运行的所有内容）。</li>
+                    <li><code>tmux kill-session -a</code> —— 删除其他所有会话，保留当前会话。</li>
+                    <li><code>tmux kill-server</code> —— 清空机器上的所有会话（谨慎使用）。</li>
+                </ul>
+                <p>关键纪律：只想离开时用分离（<kbd>Ctrl + b</kbd>，<kbd>d</kbd>）；只有在真正完成时才用 kill。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-graduation-cap"></i> 我真正学到的东西</h2>
+                <p>三件事，按重要性递增排列：</p>
+                <ol>
+                    <li><b>保活是必要的，但不充分。</b>它们能阻止空闲断开，但救不了休眠的笔记本或不稳定的网络。两端（<code>sshd</code> 和客户端）都要调——但不要只依赖它们。</li>
+                    <li><b>终端复用器才是真正的解法。</b>tmux 将长时间运行的进程与 SSH 会话解耦。构建活在服务器上；我的连接变成可抛弃的。尽管 LoongFire 的增量构建意味着断开的会话可以恢复，但 tmux 让它<em>根本不会被中断</em>——我不在时编译仍在推进，而不是等我回来重启。这是任何长时间远程任务的正确架构。</li>
+                    <li><b>问对问题就是全部。</b>AI 关于使用 tmux 的建议之所以奏效，是因为我把问题描述得足够清楚——长时间构建、离开时 SSH 断开——真正的解法才浮现出来。</li>
+                </ol>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-heart"></i> 致谢</h2>
+                <p>感谢 <b>LoongFans 社区</b>提供运行在龙芯 3C6000 上的 KVM 虚拟机——在真实的龙架构硬件上构建 LoongFire 是一种荣幸，社区的慷慨正是让这类项目成为可能的原因。也感谢那次及时的建议，把反复出现的数小时挫败变成了一行 <code>tmux new -s loongfire</code>。</p>
+                <div class="callout callout-success">
+                    如果你在 SSH 上构建任何长时间运行的东西：不要再和连接较劲了。从连接中分离出来。即使你的构建是增量式的、断开后能恢复，tmux 意味着它根本不需要恢复——它就是一直跑下去。你的 <code>make</code> 会感谢你。
+                </div>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
