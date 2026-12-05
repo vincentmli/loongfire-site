@@ -68,7 +68,7 @@
             </span>
         </div>
         <button class="lang-toggle" id="langToggle">
-            <i class="fas fa-globe"></i> 
+            <i class="fas fa-globe"></i>
             <span data-lang="en">EN / 中文</span>
             <span data-lang="zh">中文 / EN</span>
         </button>
@@ -77,15 +77,15 @@
     <!-- navbar -->
     <nav class="navbar">
         <ul class="nav-menu">
-            <li class="nav-item"><a href="#" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
-            
-            <!-- About dropdown with anchor links -->
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+
+            <!-- About dropdown now links to separate pages -->
             <li class="nav-item dropdown">
                 <a href="#" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
                 <div class="dropdown-content">
-                    <a href="#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
-                    <a href="#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
-                    <a href="#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                    <a href="project.html"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="loongarch-port.html"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="team.html"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
                 </div>
             </li>
 
@@ -97,7 +97,7 @@
                 </div>
             </li>
 
-            <!-- NEW: Blog page link -->
+            <!-- Blog page link -->
             <li class="nav-item"><a href="blog/index.html?lang=en" class="nav-link" id="blogNav"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
 
             <!-- DOWNLOAD dropdown -->
@@ -127,7 +127,7 @@
     <div class="container">
         <section class="hero">
             <h1>
-                <i class="fas fa-shield-alt"></i> 
+                <i class="fas fa-shield-alt"></i>
                 <span data-lang="en">Welcome to LoongFire</span>
                 <span data-lang="zh">欢迎使用 LoongFire</span>
             </h1>
@@ -157,7 +157,6 @@
 			<span data-lang="zh">重磅：IPFire 正式登陆龙架构！Loongfire 团队跻身 IPFire 官方贡献者行列 在 <a href="https://loongfans.cn">Loongfans.cn</a> 龙芯爱好者社区与 IPFire 社区的共同支持下，IPFire 已正式移植至龙架构。此次移植建立在龙芯/<a href="https://loongfans.cn">Loongfans</a> 开源社区完成的 GCC、binutils、glibc 及 Linux 内核龙架构支持等基础性工作之上——没有这些铺垫，IPFire 支持龙架构便无从谈起。正是此次移植工作，使 Loongfire 团队被正式认定为 IPFire 官方开发贡献者——这一里程碑既彰显了工作的实质分量，也体现了我们对该项目的长期投入。</span>
                     </div>
 
-                    <!-- NEW: Blog news item -->
                     <div class="news-item">
                         <span class="news-badge">📝</span>
                         <span data-lang="en">New on the blog: <a href="blog/2026-10-27-glibc-dracut-boot-bug.html?lang=en" style="color:inherit;border-bottom:1px dotted currentColor;">The Bug That Broke the Boot</a> — how a glibc 2.44 change silently crippled dracut, and how LoongFire and IPFire tracked it down.</span>
@@ -199,17 +198,6 @@
     			<span data-lang="en">New on the blog: <a href="blog/2026-11-12-loongfire-kernel-7.3.4-summary.html?lang=en" style="color:inherit;border-bottom:1px dotted currentColor;">Kernel 7.3.4 Summary — Relevance to LoongFire</a> — what the 7.3.4 changes mean for an eBPF-enabled firewall on LoongArch.</span>
     			<span data-lang="zh">博客新文章：<a href="blog/2026-11-12-loongfire-kernel-7.3.4-summary.html?lang=zh" style="color:inherit;border-bottom:1px dotted currentColor;">内核 7.3.4 摘要 —— 对 LoongFire 的相关性</a> —— 7.3.4 的变更对基于 LoongArch、启用 eBPF 的防火墙意味着什么。</span>
 		     </div>
-
-                    <!--div class="news-item">
-                        <span class="news-badge">🚀</span>
-                        <span data-lang="en">LoongFire core204 released</span>
-                        <span data-lang="zh">LoongFire core204 性能优化版本发布</span>
-                    </div-->
-                    <!--div class="news-item">
-                        <span class="news-badge">🐧</span>
-                        <span data-lang="en">Kernel 7.2 stable is now live on LoongFire — faster, safer, stronger</span>
-                        <span data-lang="zh">LoongFire 正式支持内核 7.2 稳定版 — 更快、更安全、更强悍</span>
-                    </div-->
                 </div>
             </div>
 
@@ -219,7 +207,7 @@
                     <span data-lang="en"><b>Contact:</b></span>
                     <span data-lang="zh"><b>联系：</b></span>
                     <button class="contact-btn" id="showCaptchaBtn">
-                        <i class="fas fa-shield-alt"></i> 
+                        <i class="fas fa-shield-alt"></i>
                         <span data-lang="en">Reveal Email</span>
                         <span data-lang="zh">显示邮箱</span>
                     </button>
@@ -228,7 +216,7 @@
                     <i class="fas fa-envelope"></i> jinyangli39@foxmail.com
                 </div>
                 <p style="font-size:0.8rem; color:#6b5f4e; margin-top:0.2rem;">
-                    <i class="fas fa-info-circle"></i> 
+                    <i class="fas fa-info-circle"></i>
                     <span data-lang="en">CAPTCHA verification required to prevent spam</span>
                     <span data-lang="zh">需要 CAPTCHA 验证以防止垃圾邮件</span>
                 </p>
@@ -241,112 +229,29 @@
             </div>
         </section>
 
-        <!-- About Sections -->
-        <section id="project" class="about-section">
-            <h2><i class="fas fa-rocket"></i> <span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></h2>
-            <div data-lang="en">
-                <p>LoongFire is a community-driven project focused on bringing enterprise-grade firewall capabilities to the LoongArch architecture. Our mission is to make network security accessible to everyone through open-source collaboration.</p>
-                <p><b>Key Project Goals:</b></p>
-                <ul>
-                    <li>Full feature parity with IPFire</li>
-                    <li>Optimized performance for Loongson processors</li>
-                    <li>Simplified eBPF integration for users of all skill levels</li>
-                    <li>Active community support and comprehensive documentation</li>
-                </ul>
-                <p><b>Current Status:</b> The project is actively maintained with regular updates. We're working on improving hardware compatibility and expanding our eBPF module collection.</p>
-            </div>
-            <div data-lang="zh">
-                <p>LoongFire 是一个社区驱动的开源项目，致力于将企业级防火墙功能带到龙架构。我们的使命是通过开源协作，让网络安全对每个人都触手可及。</p>
-                <p><b>项目关键目标：</b></p>
-                <ul>
-                    <li>与 IPFire 功能完全一致</li>
-                    <li>针对龙芯处理器优化性能</li>
-                    <li>为不同技术水平的用户简化 eBPF 集成</li>
-                    <li>活跃的社区支持和完善的文档</li>
-                </ul>
-                <p><b>当前状态：</b>项目正在积极维护并定期更新。我们正在改进硬件兼容性并扩展 eBPF 模块集。</p>
-            </div>
-        </section>
-
-        <section id="loongson-port" class="about-section">
-            <h2><i class="fas fa-microchip"></i> <span data-lang="en">LoongArch Port</span><span data-lang="zh">龙架构移植</span></h2>
-            <div data-lang="en">
-                <p>The LoongArch port represents a significant milestone in bringing open-source firewall solutions to a broader range of hardware platforms. Our porting efforts include:</p>
-                <ul>
-                    <li>Full LoongArch64 architecture support</li>
-                    <li>Optimized compilation for Loongson 3A series processors</li>
-                    <li>Comprehensive testing on Loongson hardware</li>
-                </ul>
-                <p><b>Supported Hardware:</b></p>
-                <ul>
-                    <li>Loongson 2k3000</li>
-                    <li>Loongson 3A6000</li>
-                    <li>Loongson 3C6000</li>
-                </ul>
-                <p><b>Performance Highlights:</b> The LoongArch port achieves near-native performance with optimized assembly routines and compiler flags specifically tuned for the architecture.</p>
-            </div>
-            <div data-lang="zh">
-                <p>龙架构移植是将开源防火墙解决方案带到更广泛硬件平台的重要里程碑。我们的移植工作包括：</p>
-                <ul>
-                    <li>完整 LoongArch64 架构支持</li>
-                    <li>针对龙芯 3A 系列处理器优化编译</li>
-                    <li>在龙芯硬件上全面测试</li>
-                </ul>
-                <p><b>支持的硬件：</b></p>
-                <ul>
-                    <li>龙芯 2k3000</li>
-                    <li>龙芯 3A6000</li>
-                    <li>龙芯 3C6000</li>
-                </ul>
-                <p><b>性能亮点：</b>龙架构移植通过针对该架构优化的汇编例程和编译器标志，实现了接近原生的性能。</p>
-            </div>
-        </section>
-
-        <section id="team" class="about-section">
-            <h2><i class="fas fa-users"></i> <span data-lang="en">Team</span><span data-lang="zh">团队</span></h2>
-            <div class="team-grid">
-                <div class="team-member">
-                    <img src="./loongfire-logo.jpg" alt="李文森 (Vincent)" class="team-avatar">
-                    <h3>李文森 (Vincent)</h3>
-                    <p class="team-role"><span data-lang="en">Project Lead & Founder</span><span data-lang="zh">项目负责人 & 创始人</span></p>
-                    <p class="team-bio" data-lang="en">Open source enthusiast with 25+ years of experience in network and system integration. Passionate about growing the LoongArch open-source ecosystem and making innovative technologies accessible to all.</p>
-                    <p class="team-bio" data-lang="zh">开源爱好者，拥有25年以上网络系统集成经验。致力于推动龙架构开源生态发展，让创新技术惠及每一位用户。</p>
-
-                    <div class="team-social">
-                        <a href="https://github.com/vincentmli" target="_blank"><i class="fab fa-github"></i></a>
-                    </div>
-                </div>
-                
-            </div>
-            <p style="text-align: center; margin-top: 2rem; color: #6b5f4e;">
-                <i class="fas fa-handshake"></i> 
-                <span data-lang="en">Want to join the team? <a href="#" id="teamContactLink" style="color: #a35f1a; border-bottom: 1px dotted #b87d38; cursor: pointer;">Contact us</a></span>
-                <span data-lang="zh">想加入团队？<a href="#" id="teamContactLinkZh" style="color: #a35f1a; border-bottom: 1px dotted #b87d38; cursor: pointer;">联系我们</a></span>
-            </p>
-        </section>
-
+        <!-- Explore cards linking to the new standalone pages -->
         <div class="feature-grid">
-            <div class="feature-card">
+            <a href="project.html" class="feature-card" style="text-decoration:none; color:inherit;">
+                <i class="fas fa-rocket"></i>
+                <h3 data-lang="en">Project LoongFire</h3>
+                <h3 data-lang="zh">LoongFire 项目</h3>
+                <p data-lang="en">Our mission, goals and current status.</p>
+                <p data-lang="zh">我们的使命、目标与当前状态。</p>
+            </a>
+            <a href="loongarch-port.html" class="feature-card" style="text-decoration:none; color:inherit;">
                 <i class="fas fa-microchip"></i>
-                <h3 data-lang="en">LoongArch Support</h3>
-                <h3 data-lang="zh">龙架构支持</h3>
-                <p data-lang="en">Native port for LoongArch / Loongson CPUs.</p>
-                <p data-lang="zh">原生支持龙架构 / 龙芯 CPU。</p>
-            </div>
-            <div class="feature-card">
-                <i class="fas fa-lock"></i>
-                <h3 data-lang="en">Firewall & Security</h3>
-                <h3 data-lang="zh">防火墙 & 安全</h3>
-                <p data-lang="en">Stateful inspection, IDS/IPS, and more.</p>
-                <p data-lang="zh">状态检测、入侵检测/防御等。</p>
-            </div>
-            <div class="feature-card">
-                <i class="fas fa-code"></i>
-                <h3 data-lang="en">eBPF enabled</h3>
-                <h3 data-lang="zh">eBPF 赋能</h3>
-                <p data-lang="en">Revolutionary kernel technology for everyone.</p>
-                <p data-lang="zh">人人都能用的革命性内核技术。</p>
-            </div>
+                <h3 data-lang="en">LoongArch Port</h3>
+                <h3 data-lang="zh">龙架构移植</h3>
+                <p data-lang="en">Supported hardware and performance highlights.</p>
+                <p data-lang="zh">支持的硬件与性能亮点。</p>
+            </a>
+            <a href="team.html" class="feature-card" style="text-decoration:none; color:inherit;">
+                <i class="fas fa-users"></i>
+                <h3 data-lang="en">Team</h3>
+                <h3 data-lang="zh">团队</h3>
+                <p data-lang="en">Who we are and how to join.</p>
+                <p data-lang="zh">我们是谁，以及如何加入。</p>
+            </a>
         </div>
     </div>
 
@@ -361,11 +266,11 @@
             </h3>
             <p data-lang="en">Please solve the math problem to reveal the email address.</p>
             <p data-lang="zh">请解决数学问题以显示邮箱地址。</p>
-            
+
             <div class="captcha-challenge" id="captchaChallenge">
                 <span id="num1">5</span> + <span id="num2">3</span> = ?
             </div>
-            
+
             <div class="captcha-input-group">
                 <input type="number" id="captchaInput" placeholder="?" autofocus>
                 <button id="verifyCaptchaBtn">
@@ -373,21 +278,21 @@
                     <span data-lang="zh">验证</span>
                 </button>
             </div>
-            
+
             <div class="captcha-error" id="captchaError">
-                <i class="fas fa-exclamation-circle"></i> 
+                <i class="fas fa-exclamation-circle"></i>
                 <span data-lang="en">Incorrect answer. Please try again.</span>
                 <span data-lang="zh">答案错误。请重试。</span>
             </div>
-            
+
             <div class="captcha-success" id="captchaSuccess">
-                <i class="fas fa-check-circle"></i> 
+                <i class="fas fa-check-circle"></i>
                 <span data-lang="en">Verified! Email revealed below.</span>
                 <span data-lang="zh">验证成功！邮箱已显示。</span>
             </div>
-            
+
             <button class="captcha-refresh" id="refreshCaptchaBtn">
-                <i class="fas fa-sync-alt"></i> 
+                <i class="fas fa-sync-alt"></i>
                 <span data-lang="en">New challenge</span>
                 <span data-lang="zh">新题目</span>
             </button>
@@ -407,9 +312,8 @@
         <p style="font-size:0.8rem; opacity:0.7; margin-top:0.3rem;">
             <i class="fas fa-code"></i> HTML/CSS/JS · bilingual · LoongFire
         </p>
-        <!-- Donation acknowledgment -->
         <p style="font-size:0.9rem; margin-top:0.8rem; padding-top:0.8rem; border-top:1px solid #3f4f44; color: #8ab4d6;">
-            <i class="fas fa-heart" style="color: #e74c3c;"></i> 
+            <i class="fas fa-heart" style="color: #e74c3c;"></i>
             <span data-lang="en">Thanks to <a href="https://699969.xyz" target="_blank" style="color: #8ab4d6; text-decoration: none; border-bottom: 1px dotted #8ab4d6;">699969.xyz</a> for donating server hosting the site</span>
             <span data-lang="zh">感谢 <a href="https://699969.xyz" target="_blank" style="color: #8ab4d6; text-decoration: none; border-bottom: 1px dotted #8ab4d6;">699969.xyz</a> 捐赠服务器托管本网站</span>
         </p>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team · 龙火防火墙</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="lang-en">
+
+<div class="info-statement">
+    <span class="info-icon"><i class="fas fa-circle-info"></i></span>
+    <span data-lang="en">
+        <strong>About LoongFire:</strong> this is the <span class="highlight-domain">LoongArch</span> port of IPFire —
+        our focus is bringing IPFire and eBPF to Loongson hardware. The full IPFire feature set,
+        plus eBPF/XDP support, also continues to work on <span class="highlight-domain">x86_64</span>
+        for users.</span>
+    <span data-lang="zh">
+        <strong>关于 LoongFire：</strong>本项目是 IPFire 的 <span class="highlight-domain">龙架构（LoongArch）</span> 移植版，
+        我们专注于将 IPFire 与 eBPF 带到龙芯硬件。IPFire 的完整功能集以及 eBPF/XDP 支持，
+        同样继续在 <span class="highlight-domain">x86_64</span> 上可用，供用户使用。</span>
+</div>
+
+<header class="header">
+    <div class="logo-area">
+        <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+        <span class="logo-text">
+            LoongFire <small>· 龙火</small>
+            <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">Firewall · eBPF</small>
+            <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">开源防火墙 · eBPF</small>
+        </span>
+    </div>
+    <button class="lang-toggle" id="langToggle">
+        <i class="fas fa-globe"></i>
+        <span data-lang="en">EN / 中文</span>
+        <span data-lang="zh">中文 / EN</span>
+    </button>
+</header>
+
+<nav class="navbar">
+    <ul class="nav-menu">
+        <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+            <div class="dropdown-content">
+                <a href="project.html"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                <a href="loongarch-port.html"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                <a href="team.html"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+            </div>
+        </li>
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Github</span><span data-lang="zh">Github</span></a>
+            <div class="dropdown-content">
+                <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                <a href="https://gitee.com/loongfire" target="_blank"><span data-lang="en">Gitee</span><span data-lang="zh">Gitee</span></a>
+            </div>
+        </li>
+        <li class="nav-item"><a href="blog/index.html?lang=en" class="nav-link" id="blogNav"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+            <div class="dropdown-content">
+                <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+            </div>
+        </li>
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+            <div class="dropdown-content">
+                <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+            </div>
+        </li>
+        <li class="nav-item"><a href="index.html#contactSection" class="nav-link" id="contactNavLink"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+    </ul>
+</nav>
+
+<div class="container">
+    <section class="about-section page-section">
+        <h2><i class="fas fa-users"></i>
+            <span data-lang="en">Team</span>
+            <span data-lang="zh">团队</span>
+        </h2>
+        <div class="team-grid">
+            <div class="team-member">
+                <img src="./loongfire-logo.jpg" alt="李文森 (Vincent)" class="team-avatar">
+                <h3>李文森 (Vincent)</h3>
+                <p class="team-role">
+                    <span data-lang="en">Project Lead &amp; Founder</span>
+                    <span data-lang="zh">项目负责人 &amp; 创始人</span>
+                </p>
+                <p class="team-bio" data-lang="en">Open source enthusiast with 25+ years of experience in network and system integration. Passionate about growing the LoongArch open-source ecosystem and making innovative technologies accessible to all.</p>
+                <p class="team-bio" data-lang="zh">开源爱好者，拥有25年以上网络系统集成经验。致力于推动龙架构开源生态发展，让创新技术惠及每一位用户。</p>
+                <div class="team-social">
+                    <a href="https://github.com/vincentmli" target="_blank"><i class="fab fa-github"></i></a>
+                </div>
+            </div>
+        </div>
+        <p style="text-align: center; margin-top: 2rem; color: #6b5f4e;">
+            <i class="fas fa-handshake"></i>
+            <span data-lang="en">Want to join the team? <a href="index.html#contactSection" style="color: #a35f1a; border-bottom: 1px dotted #b87d38;">Contact us</a></span>
+            <span data-lang="zh">想加入团队？<a href="index.html#contactSection" style="color: #a35f1a; border-bottom: 1px dotted #b87d38;">联系我们</a></span>
+        </p>
+    </section>
+</div>
+
+<footer class="footer">
+    <p>
+        <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+        <span data-lang="en">Open Source Firewall for LoongArch</span>
+        <span data-lang="zh">龙架构开源防火墙</span>
+        <span style="margin:0 0.5rem;">·</span>
+        <span data-lang="en">© 2026 LoongFire Project</span>
+        <span data-lang="zh">© 2026 LoongFire 项目</span>
+    </p>
+    <p style="font-size:0.8rem; opacity:0.7; margin-top:0.3rem;">
+        <i class="fas fa-code"></i> HTML/CSS/JS · bilingual · LoongFire
+    </p>
+    <p style="font-size:0.9rem; margin-top:0.8rem; padding-top:0.8rem; border-top:1px solid #3f4f44; color: #8ab4d6;">
+        <i class="fas fa-heart" style="color: #e74c3c;"></i>
+        <span data-lang="en">Thanks to <a href="https://699969.xyz" target="_blank" style="color: #8ab4d6; text-decoration: none; border-bottom: 1px dotted #8ab4d6;">699969.xyz</a> for donating server hosting the site</span>
+        <span data-lang="zh">感谢 <a href="https://699969.xyz" target="_blank" style="color: #8ab4d6; text-decoration: none; border-bottom: 1px dotted #8ab4d6;">699969.xyz</a> 捐赠服务器托管本网站</span>
+    </p>
+</footer>
+
+<script>
+(function () {
+    var nav = document.getElementById('blogNav');
+    if (!nav) return;
+    nav.addEventListener('click', function () {
+        var lang = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+        nav.href = 'blog/index.html?lang=' + lang;
+    });
+})();
+</script>
+<script src="script.js"></script>
+</body>
+</html>

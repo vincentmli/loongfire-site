@@ -256,3 +256,40 @@
         teamContactLinkZh.addEventListener('click', handleTeamContact);
     }
 })();
+
+/* ============================================================
+   Language persistence across standalone pages
+   - Reads ?lang=zh|en on load and applies it
+   - Adds ?lang= to internal .html links on click
+   ============================================================ */
+(function () {
+    // 1. Apply ?lang= from URL on load
+    var params = new URLSearchParams(window.location.search);
+    var urlLang = params.get('lang');
+    if (urlLang === 'zh' || urlLang === 'en') {
+        document.body.classList.remove('lang-en', 'lang-zh');
+        document.body.classList.add('lang-' + urlLang);
+        // Keep the toggle state consistent with script.js internals
+        if (typeof currentLang !== 'undefined') {
+            currentLang = urlLang;
+        }
+        try { localStorage.setItem('loongfire-lang', urlLang); } catch (e) {}
+    }
+
+    // 2. Preserve language on internal .html links
+    document.querySelectorAll('a[href]').forEach(function (link) {
+        var href = link.getAttribute('href');
+        if (!href) return;
+        // Skip external, mailto, tel, anchors-only, and blog links
+        if (/^(https?:|mailto:|tel:|#)/i.test(href)) return;
+        if (href.indexOf('blog/') === 0) return; // blogNav already handles this
+        if (!/\.html(\?|#|$)/.test(href)) return;
+
+        link.addEventListener('click', function () {
+            var lang = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+            var url = new URL(href, window.location.href);
+            url.searchParams.set('lang', lang);
+            link.href = url.pathname + url.search + url.hash;
+        });
+    });
+})();

@@ -738,3 +738,45 @@ body.lang-zh [data-lang="en"] {
 .footer .donation-ack i {
     color: #e74c3c;
 }
+
+/* ============================================================
+   Standalone about pages (project.html, loongarch-port.html,
+   team.html) and homepage explore cards
+   ============================================================ */
+
+.page-section {
+    margin: 2rem 0 3rem;
+    padding: 2rem;
+    background: #fffdf8;
+    border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.page-section h2 {
+    margin-top: 0;
+}
+
+.page-section ul {
+    padding-left: 1.4rem;
+}
+
+.page-section li {
+    margin-bottom: 0.35rem;
+}
+
+/* Make homepage feature cards clickable without losing the card look */
+a.feature-card {
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+a.feature-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+@media (max-width: 768px) {
+    .page-section {
+        padding: 1.2rem;
+        margin: 1.2rem 0 2rem;
+    }
+}
