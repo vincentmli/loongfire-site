@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BPF NIC Drivers in Plain English: When a Driver Bug Just Restarts the Driver · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .92rem; }
+        .story-card th, .story-card td { border: 1px solid #e6dcc8; padding: .5rem .7rem; text-align: left; color: #3a3126; }
+        .story-card th { background: #f6edda; color: #6b4a12; }
+        .diagram-wrap {
+            background: #fffdf7;
+            border: 1px solid #e6dcc8;
+            border-radius: 10px;
+            padding: 1.2rem;
+            margin: 1.2rem 0;
+            overflow-x: auto;
+        }
+        .diagram-wrap svg { display: block; width: 100%; height: auto; min-width: 560px; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link active"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <div class="story-hero">
+            <h1 data-lang="en">BPF NIC Drivers in Plain English: When a Driver Bug Just Restarts the Driver</h1>
+            <h1 data-lang="zh">用平实语言读懂 BPF 网卡驱动：驱动出 Bug，只是重启驱动</h1>
+            <p class="subtitle" data-lang="en">A plain-English reading of Alexei Starovoitov's patch series that lets NIC drivers run as sandboxed BPF programs — with a one-glance architecture diagram and a five-point TL;DR.</p>
+            <p class="subtitle" data-lang="zh">用平实的语言解读 Alexei Starovoitov 的补丁集：让网卡驱动以沙箱化 BPF 程序运行——附一图看懂的整体架构图与五点速览。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-11</span><span data-lang="zh">2026-12-11</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-microchip"></i>
+                <span data-lang="en">eBPF</span><span data-lang="zh">eBPF</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">eBPF</span>
+                <span class="story-tag">NIC</span>
+                <span class="story-tag">kernel</span>
+                <span class="story-tag">bpf_nic</span>
+                <span class="story-tag">architecture</span>
+                <span class="story-tag">IOMMU</span>
+            </div>
+        </div>
+
+        <div class="story-card">
+            <div class="callout callout-info">
+                <span data-lang="en"><b>Source:</b> This is a plain-English explanation of the patch series
+                    <a href="https://lore.kernel.org/bpf/DNGTAIO6VZ3N.3MU0SLW28R066@gmail.com/T/#t" target="_blank" rel="noopener">"bpf_nic: BPF-based network drivers"</a>
+                    by Alexei Starovoitov on the Linux BPF mailing list.</span>
+                <span data-lang="zh"><b>原文出处：</b>本文是对 Alexei Starovoitov 在 Linux BPF 邮件列表上发布的补丁集
+                    <a href="https://lore.kernel.org/bpf/DNGTAIO6VZ3N.3MU0SLW28R066@gmail.com/T/#t" target="_blank" rel="noopener">"bpf_nic: BPF-based network drivers"</a>
+                    的平实解读。</span>
+            </div>
+        </div>
+
+        <!-- ===================== DIAGRAM (shown in both languages) ===================== -->
+        <div class="story-card">
+            <h2 data-lang="en"><i class="fas fa-project-diagram"></i> The Whole Picture in One Glance</h2>
+            <h2 data-lang="zh"><i class="fas fa-project-diagram"></i> 一图看懂整体架构</h2>
+            <p data-lang="en">If you want a single "everything" diagram, this is the least misleading version:</p>
+            <p data-lang="zh">如果你只想要一张"包罗万象"的图，这是最不容易误导人的版本：</p>
+
+            <div class="diagram-wrap">
+            <svg viewBox="0 0 720 640" role="img" aria-labelledby="bpfnicTitle bpfnicDesc" xmlns="http://www.w3.org/2000/svg">
+                <title id="bpfnicTitle">bpf_nic architecture</title>
+                <desc id="bpfnicDesc">Layered diagram: sockets and TCP/IP on top, then bpf_nic (C), then the BPF NIC driver, then the arena, then the PCI card behind an IOMMU barrier. ops calls go down the left channel; kfuncs go up the right channel.</desc>
+
+                <defs>
+                    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#8b0000"/>
+                    </marker>
+                    <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#a35f1a"/>
+                    </marker>
+                    <style>
+                        .box    { fill:#fffdf7; stroke:#e6dcc8; stroke-width:1.5; rx:10; }
+                        .boxHi  { fill:#fff4e0; stroke:#d9a441; stroke-width:2; rx:10; }
+                        .boxK   { fill:#f6edda; stroke:#d9a441; stroke-width:1.5; rx:10; }
+                        .t      { font-family:'Segoe UI',system-ui,sans-serif; fill:#1f2f34; }
+                        .tTitle { font-size:15px; font-weight:700; }
+                        .tSub   { font-size:12px; fill:#6b5f4e; }
+                        .tLbl   { font-size:11px; fill:#8a7c67; font-style:italic; }
+                        .flow   { stroke:#8b0000; stroke-width:2; fill:none; marker-end:url(#arrow); }
+                        .flowUp { stroke:#a35f1a; stroke-width:2; fill:none; stroke-dasharray:6 4; marker-end:url(#arrowMuted); }
+                        .barrier{ stroke:#c0392b; stroke-width:2.5; stroke-dasharray:8 4; }
+                    </style>
+                </defs>
+
+                <!-- stack boxes, x=160 w=400 -->
+                <rect class="box"   x="160" y="20"  width="400" height="56"/>
+                <text class="t tTitle" x="360" y="44" text-anchor="middle">sockets · TCP/IP</text>
+                <text class="t tSub"   x="360" y="62" text-anchor="middle">skbs</text>
+
+                <rect class="boxK"  x="160" y="120" width="400" height="80"/>
+                <text class="t tTitle" x="360" y="148" text-anchor="middle">bpf_nic  (C)</text>
+                <text class="t tSub"   x="360" y="170" text-anchor="middle">netdev · NAPI · skbs · PCI · IRQ · IOMMU</text>
+
+                <rect class="box"   x="160" y="244" width="400" height="80"/>
+                <text class="t tTitle" x="360" y="272" text-anchor="middle">NIC driver  (BPF)</text>
+                <text class="t tSub"   x="360" y="294" text-anchor="middle">descriptors · doorbells · card firmware</text>
+
+                <rect class="boxHi" x="160" y="368" width="400" height="72"/>
+                <text class="t tTitle" x="360" y="396" text-anchor="middle">ARENA</text>
+                <text class="t tSub"   x="360" y="418" text-anchor="middle">rings · buffers · driver state</text>
+
+                <rect class="box"   x="160" y="520" width="400" height="80"/>
+                <text class="t tTitle" x="360" y="548" text-anchor="middle">PCI CARD</text>
+                <text class="t tSub"   x="360" y="570" text-anchor="middle">only DMA target: arena pages</text>
+
+                <!-- IOMMU barrier between arena and card -->
+                <line class="barrier" x1="180" y1="480" x2="540" y2="480"/>
+                <text class="t tLbl" x="360" y="500" text-anchor="middle">IOMMU — maps arena pages only</text>
+
+                <!-- left channel: ops (down) -->
+                <path class="flow" d="M120,160 L120,324"/>
+                <text class="t tLbl" x="112" y="240" text-anchor="end">ops</text>
+                <text class="t tLbl" x="112" y="256" text-anchor="end">xmit, poll,</text>
+                <text class="t tLbl" x="112" y="272" text-anchor="end">open, probe…</text>
+
+                <!-- right channel: kfuncs (up) -->
+                <path class="flowUp" d="M600,324 L600,160"/>
+                <text class="t tLbl" x="608" y="240">kfuncs</text>
+                <text class="t tLbl" x="608" y="256">rx, tx_copy,</text>
+                <text class="t tLbl" x="608" y="272">tx_done,</text>
+                <text class="t tLbl" x="608" y="288">dma_map…</text>
+
+                <!-- vertical data flow (down, through stack) -->
+                <path class="flow" d="M360,76 L360,120"/>
+                <path class="flow" d="M360,200 L360,244"/>
+                <path class="flow" d="M360,324 L360,368"/>
+                <path class="flow" d="M360,440 L360,480"/>
+                <path class="flow" d="M360,500 L360,520"/>
+            </svg>
+            </div>
+
+            <p data-lang="en">Read the two vertical channels as the contract:</p>
+            <p data-lang="zh">把两条纵向通道读作契约：</p>
+            <ul data-lang="en">
+                <li><b>Left channel (ops):</b> the kernel calls into BPF.</li>
+                <li><b>Right channel (kfuncs):</b> BPF calls back into the kernel, but only through a tiny checked API.</li>
+                <li><b>Downward path:</b> BPF → arena → (IOMMU) → card. The card can only ever see arena pages.</li>
+                <li><b>Upward path:</b> card → interrupt → NAPI → poll → skb → stack. Data comes back up, but the card's DMA was confined to the arena.</li>
+            </ul>
+            <ul data-lang="zh">
+                <li><b>左侧通道（ops）：</b>内核调用进入 BPF。</li>
+                <li><b>右侧通道（kfuncs）：</b>BPF 回调进入内核，但只通过一个极小的、经过检查的 API。</li>
+                <li><b>向下路径：</b>BPF → arena →（IOMMU）→ 网卡。网卡永远只能看到 arena 页面。</li>
+                <li><b>向上路径：</b>网卡 → 中断 → NAPI → poll → skb → 协议栈。数据向上返回，但网卡的 DMA 始终被限制在 arena 内。</li>
+            </ul>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-lightbulb"></i> The Core Idea</h2>
+                <p>This is a patch series from Alexei Starovoitov (a senior Linux kernel developer) proposing to let network card drivers be written as <b>BPF programs</b> instead of traditional C kernel modules.</p>
+                <p>Normally, a network card (NIC) driver runs as C code inside the kernel with full access to all kernel memory. A single bug — a NULL pointer, a buffer overrun, a wrong DMA address — can crash the whole kernel or create a security hole. Linux has had ~2100 fixes in Ethernet drivers over two years, and over 400 of those mentioned crashes, memory corruption, or hangs.</p>
+                <p><b>The proposal:</b> move the driver into a BPF program. BPF programs run in a sandboxed environment where the verifier checks every memory access. They can't write to arbitrary kernel memory. So most driver bugs become contained — instead of crashing the kernel, the driver just gets restarted.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-cogs"></i> How It Works</h2>
+                <p>The design splits a NIC driver into two parts:</p>
+                <ol>
+                    <li><b>bpf_nic (in C, in the kernel)</b> — owns the "safe" infrastructure: the netdev, NAPI (the kernel's packet polling framework), skbs (packet buffers), PCI, interrupts, and IOMMU mappings. This is small (under 2000 lines) and is the trusted part.</li>
+                    <li><b>The driver (in BPF)</b> — programs the actual hardware: writes descriptors, rings doorbells, handles the card's registers and firmware. This is where bugs are common, and it's now sandboxed.</li>
+                </ol>
+                <p>The driver talks to the card through a <b>BPF arena</b> — a special memory region. The card can only DMA into pages of this arena (enforced by the IOMMU), and the driver can only read/write the arena and its own maps. Neither can touch general kernel memory.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-alt"></i> What Bugs Are Contained vs. Not</h2>
+                <table>
+                    <thead>
+                        <tr><th>Bug</th><th>Driver in C</th><th>Driver in BPF</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>NULL pointer</td><td>kernel crash</td><td>driver restarted</td></tr>
+                        <tr><td>write past a ring</td><td>memory corruption</td><td>stays in arena</td></tr>
+                        <tr><td>use-after-free</td><td>memory corruption</td><td>stays in arena</td></tr>
+                        <tr><td>frame too long</td><td>memory corruption</td><td>frame dropped</td></tr>
+                        <tr><td>wrong DMA address</td><td>card overwrites kernel memory</td><td>IOMMU blocks it</td></tr>
+                        <tr><td>endless loop</td><td>CPU lockup</td><td>driver restarted</td></tr>
+                    </tbody>
+                </table>
+                <p><b>Not contained:</b> a driver that silently drops/corrupts frames, a driver that reuses a buffer while the stack is still reading it, PCIe errors the platform makes fatal, and bugs in bpf_nic itself.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-redo"></i> The Restart/Update Story</h2>
+                <p>When an op fails (returns an error, or is cancelled for accessing bad memory or looping too long), the kernel:</p>
+                <ol>
+                    <li>Turns the carrier off</li>
+                    <li>Stops the driver</li>
+                    <li>Resets the card</li>
+                    <li>Starts the driver again</li>
+                </ol>
+                <p>If the driver keeps failing, the pause between restarts doubles from 1s to 30s.</p>
+                <p>For updates, a new BPF driver can be loaded while the old one is still running — the verifier checks it first. If the new one starts, the card is reset and the new driver takes over. Crucially, the netdev never goes away: IP addresses, routes, qdiscs, bond ports, and TCP connections survive. This is different from rmmod/insmod, which removes the netdev and breaks everything.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-balance-scale"></i> Why Not Rust / VFIO / page_pool?</h2>
+                <ul>
+                    <li><b>Rust:</b> not mutually exclusive — Rust still panics (kills the kernel), can't stop endless loops or bad DMA. Rust→BPF compilation is in progress, so eventually Rust drivers get both.</li>
+                    <li><b>VFIO:</b> takes the card away from the network stack entirely; here sockets and TCP keep working.</li>
+                    <li><b>page_pool:</b> it trusts the driver to return each page exactly once; one wrong refcount = UAF or leak. In bpf_nic, only the kernel manages references, so that bug class disappears.</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-tachometer-alt"></i> Performance</h2>
+                <p>Tested with an mlx5 400G card on a BlueField-3 VF. Throughput is roughly comparable to the native mlx5_core driver for receive; sending bulk data uses 50–65% more cycles (mostly due to the copy into the arena). TCP connections survive a driver update with only a brief packet loss (~0.8s traffic stop under load).</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wrench"></i> Practical Details</h2>
+                <ul>
+                    <li>Off by default (<code>CONFIG_BPF_NIC</code>), replaces no existing driver, has its own directory.</li>
+                    <li>Needs x86-64 or arm64, an IOMMU that isolates the card and remaps interrupts, MSI-X, BAR 0 registers, and ATS disabled.</li>
+                    <li>Loading a driver requires <code>CAP_BPF</code>, <code>CAP_PERFMON</code>, and <code>CAP_SYS_RAWIO</code> (the driver is trusted not to be malicious).</li>
+                    <li>Two example drivers: <code>igb</code> (runs in QEMU) and <code>mlx5</code> (performance).</li>
+                    <li>Each driver builds to its own binary, e.g. <code>bpf_nic_igb 0000:01:00.0</code> to take over a card, <code>... off</code> to give it back.</li>
+                    <li>The driver can also eventually be built into vmlinux as a "light skeleton" (follow-up work).</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-layer-group"></i> The Patch Series Itself</h2>
+                <p>12 patches, ~7000 lines total:</p>
+                <ol>
+                    <li>Define the interface (ops struct, documentation)</li>
+                    <li>IOMMU-based DMA mapping so the card only reaches the arena</li>
+                    <li>The netdev and data path (send/receive, lent frames)</li>
+                    <li>The PCI driver (reset handling, restart logic)</li>
+                    <li>Register the struct_ops (attach/update/detach via bpf_link)</li>
+                    <li>The loader and shared driver code</li>
+                    <li>The igb example driver</li>
+                    <li>Selftests (including deliberately buggy drivers to test containment)</li>
+                    <li>The mlx5 driver (firmware bring-up, queues, steering/RSS)</li>
+                </ol>
+                <p>It's targeted at <b>bpf-next</b> (the BPF development tree) and will be a separate pull request.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-list-ol"></i> TL;DR of What the Original Was Trying to Say</h2>
+                <ol>
+                    <li><b>Split the driver.</b> Trusted C half (bpf_nic) owns netdev/NAPI/skbs/PCI/IOMMU; untrusted BPF half owns hardware poking.</li>
+                    <li><b>One shared memory: the arena.</b> BPF driver reads/writes it; card DMAs into it; nothing else is reachable by either.</li>
+                    <li><b>Two APIs across the boundary.</b> <code>ops</code> for kernel→BPF calls, <code>kfuncs</code> for BPF→kernel calls (checked, tiny surface).</li>
+                    <li><b>Send</b> = copy skb into arena, ring doorbell. <b>Receive</b> = card writes arena, kernel copies or lends to skb.</li>
+                    <li><b>IOMMU is the wall</b> that keeps a buggy DMA address from touching kernel memory.</li>
+                </ol>
+                <div class="callout callout-success">
+                    In one sentence: this is "sched_ext for NIC drivers" — a framework that lets hardware drivers run as sandboxed BPF programs so that bugs restart the driver instead of crashing the kernel, while the network stack and open sockets stay alive.
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-lightbulb"></i> 核心思想</h2>
+                <p>这是 Alexei Starovoitov（资深 Linux 内核开发者）提出的一个补丁集：让网卡驱动不再写成传统的 C 内核模块，而是写成 <b>BPF 程序</b>。</p>
+                <p>通常，网卡（NIC）驱动作为 C 代码运行在内核中，可以访问全部内核内存。一个 bug——空指针、缓冲区越界、错误的 DMA 地址——就可能让整个内核崩溃，或造成安全漏洞。过去两年里，Linux 的以太网驱动约有 2100 个修复，其中 400 多个提到了崩溃、内存损坏或挂起。</p>
+                <p><b>提案是：</b>把驱动搬进 BPF 程序。BPF 程序运行在沙箱环境中，验证器会检查每一次内存访问，它们无法写入任意内核内存。于是大多数驱动 bug 都被限制住了——内核不再崩溃，只是驱动被重启。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-cogs"></i> 工作原理</h2>
+                <p>该设计把网卡驱动拆成两部分：</p>
+                <ol>
+                    <li><b>bpf_nic（用 C 写，在内核中）</b>——负责"安全"的基础设施：netdev、NAPI（内核的报文轮询框架）、skb（报文缓冲区）、PCI、中断和 IOMMU 映射。这部分很小（不到 2000 行），是可信部分。</li>
+                    <li><b>驱动（用 BPF 写）</b>——直接操作硬件：写描述符、按门铃、处理网卡寄存器和固件。这正是 bug 高发的地方，现在被沙箱化了。</li>
+                </ol>
+                <p>驱动通过 <b>BPF arena</b>（一块特殊内存区域）与网卡通信。网卡只能 DMA 到这块 arena 的页面（由 IOMMU 强制），驱动也只能读写 arena 和自己的 map。两者都碰不到普通内核内存。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-alt"></i> 哪些 bug 被限制，哪些没有</h2>
+                <table>
+                    <thead>
+                        <tr><th>Bug</th><th>C 驱动</th><th>BPF 驱动</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>空指针</td><td>内核崩溃</td><td>驱动被重启</td></tr>
+                        <tr><td>写越过环形缓冲区</td><td>内存损坏</td><td>停留在 arena 内</td></tr>
+                        <tr><td>释放后使用（UAF）</td><td>内存损坏</td><td>停留在 arena 内</td></tr>
+                        <tr><td>帧过长</td><td>内存损坏</td><td>帧被丢弃</td></tr>
+                        <tr><td>错误的 DMA 地址</td><td>网卡覆盖内核内存</td><td>IOMMU 将其拦截</td></tr>
+                        <tr><td>死循环</td><td>CPU 锁死</td><td>驱动被重启</td></tr>
+                    </tbody>
+                </table>
+                <p><b>未被限制的：</b>悄悄丢帧/损坏帧的驱动、在网络栈仍在读取时复用缓冲区的驱动、平台视为致命的 PCIe 错误，以及 bpf_nic 自身的 bug。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-redo"></i> 重启与更新的故事</h2>
+                <p>当某个操作失败（返回错误，或因访问非法内存、循环过久而取消）时，内核会：</p>
+                <ol>
+                    <li>关闭载波（carrier off）</li>
+                    <li>停止驱动</li>
+                    <li>复位网卡</li>
+                    <li>重新启动驱动</li>
+                </ol>
+                <p>如果驱动持续失败，两次重启之间的间隔会从 1 秒翻倍到 30 秒。</p>
+                <p>更新时，新 BPF 驱动可以在旧驱动仍在运行时加载——验证器先检查它。新驱动一旦启动，网卡被复位，新驱动接管。关键的是，netdev 始终不会消失：IP 地址、路由、qdisc、bond 端口和 TCP 连接都得以保留。这与 rmmod/insmod 不同——后者会移除 netdev 并打断一切。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-balance-scale"></i> 为什么不用 Rust / VFIO / page_pool？</h2>
+                <ul>
+                    <li><b>Rust：</b>并不互斥——Rust 仍会 panic（杀死内核），无法阻止死循环或错误 DMA。Rust→BPF 编译正在进行，最终 Rust 驱动可同时获得两者。</li>
+                    <li><b>VFIO：</b>把网卡从网络栈中整个拿走；而这里 socket 和 TCP 继续工作。</li>
+                    <li><b>page_pool：</b>它信任驱动把每个页面恰好归还一次；引用计数错一次就会 UAF 或泄漏。在 bpf_nic 中，只有内核管理引用，这类 bug 就消失了。</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-tachometer-alt"></i> 性能</h2>
+                <p>在 BlueField-3 VF 上用 mlx5 400G 网卡测试。接收吞吐量与原生 mlx5_core 驱动大致相当；发送大量数据时多消耗 50–65% 的周期（主要因为要拷贝进 arena）。驱动更新时 TCP 连接得以保留，仅有短暂丢包（负载下约 0.8 秒流量中断）。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wrench"></i> 实用细节</h2>
+                <ul>
+                    <li>默认关闭（<code>CONFIG_BPF_NIC</code>），不替换任何现有驱动，有独立目录。</li>
+                    <li>需要 x86-64 或 arm64、能隔离网卡并重映射中断的 IOMMU、MSI-X、BAR 0 寄存器，且 ATS 关闭。</li>
+                    <li>加载驱动需要 <code>CAP_BPF</code>、<code>CAP_PERFMON</code> 和 <code>CAP_SYS_RAWIO</code>（默认信任驱动非恶意）。</li>
+                    <li>两个示例驱动：<code>igb</code>（可在 QEMU 中运行）和 <code>mlx5</code>（性能测试）。</li>
+                    <li>每个驱动构建成独立二进制，例如 <code>bpf_nic_igb 0000:01:00.0</code> 接管一块网卡，<code>... off</code> 交还。</li>
+                    <li>驱动最终也可作为"轻量骨架"（light skeleton）编入 vmlinux（后续工作）。</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-layer-group"></i> 补丁集本身</h2>
+                <p>共 12 个补丁，约 7000 行：</p>
+                <ol>
+                    <li>定义接口（ops 结构体、文档）</li>
+                    <li>基于 IOMMU 的 DMA 映射，使网卡只能到达 arena</li>
+                    <li>netdev 与数据路径（发送/接收、借出帧）</li>
+                    <li>PCI 驱动（复位处理、重启逻辑）</li>
+                    <li>注册 struct_ops（通过 bpf_link 附加/更新/分离）</li>
+                    <li>加载器与共享驱动代码</li>
+                    <li>igb 示例驱动</li>
+                    <li>自测（包括故意写错的驱动来测试隔离）</li>
+                    <li>mlx5 驱动（固件启动、队列、steering/RSS）</li>
+                </ol>
+                <p>目标是 <b>bpf-next</b>（BPF 开发树），将作为一个独立的 pull request 提交。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-list-ol"></i> 原文要点速览（TL;DR）</h2>
+                <ol>
+                    <li><b>拆分驱动。</b>可信的 C 部分（bpf_nic）掌管 netdev/NAPI/skb/PCI/IOMMU；不可信的 BPF 部分负责直接操作硬件。</li>
+                    <li><b>一块共享内存：arena。</b>BPF 驱动读写它；网卡 DMA 写入它；双方都碰不到其他内存。</li>
+                    <li><b>跨边界的两套 API。</b><code>ops</code> 用于内核→BPF 调用，<code>kfuncs</code> 用于 BPF→内核调用（经过检查，接口面极小）。</li>
+                    <li><b>发送</b> = 把 skb 拷贝进 arena，按门铃。<b>接收</b> = 网卡写入 arena，内核拷贝或借给 skb。</li>
+                    <li><b>IOMMU 是那道墙</b>，阻止错误的 DMA 地址触碰到内核内存。</li>
+                </ol>
+                <div class="callout callout-success">
+                    一句话总结：这是"网卡驱动版的 sched_ext"——一个让硬件驱动以沙箱化 BPF 程序运行的框架，使得 bug 只会重启驱动而不是让内核崩溃，同时网络栈和已打开的 socket 保持存活。
+                </div>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>

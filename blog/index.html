@@ -115,6 +115,32 @@
 
             <li class="post-card">
                 <h2>
+                    <a href="2026-12-11-bpf-nic-drivers-explained.html?lang=en" data-lang="en">BPF NIC Drivers in Plain English: When a Driver Bug Just Restarts the Driver</a>
+                    <a href="2026-12-11-bpf-nic-drivers-explained.html?lang=zh" data-lang="zh">用平实语言读懂 BPF 网卡驱动：驱动出 Bug，只是重启驱动</a>
+                </h2>
+                <p class="post-meta">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span data-lang="en">2026-12-11 · LoongFire Team</span>
+                    <span data-lang="zh">2026-12-11 · LoongFire 团队</span>
+                </p>
+                <p class="post-excerpt" data-lang="en">
+                    A plain-English reading of Alexei Starovoitov's bpf_nic patch series, with an SVG architecture diagram and a five-point TL;DR: NIC drivers as sandboxed BPF programs, so a NULL pointer, bad DMA address or endless loop restarts the driver instead of crashing the kernel — while the netdev, IP addresses and TCP connections stay alive.
+                </p>
+                <p class="post-excerpt" data-lang="zh">
+                    用平实的语言解读 Alexei Starovoitov 的 bpf_nic 补丁集，附 SVG 整体架构图与五点速览：网卡驱动以沙箱化 BPF 程序运行，空指针、错误 DMA 地址或死循环只会重启驱动而不会崩溃内核——同时 netdev、IP 地址与 TCP 连接保持存活。
+                </p>
+                <div class="post-tags">
+                    <span class="post-tag">eBPF</span>
+                    <span class="post-tag">NIC</span>
+                    <span class="post-tag">kernel</span>
+                    <span class="post-tag">bpf_nic</span>
+                    <span class="post-tag">architecture</span>
+                    <span class="post-tag">IOMMU</span>
+                </div>
+            </li>
+
+            <li class="post-card">
+                <h2>
                     <a href="https://www.ipfire.org/blog/yes-another-architecture-ipfire-now-builds-for-loongarch"
                        target="_blank" rel="noopener"
                        data-lang="en"
