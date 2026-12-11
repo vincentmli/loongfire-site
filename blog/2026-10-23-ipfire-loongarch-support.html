@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>是的，又一个架构：IPFire 现已支持 LoongArch · LoongFire 博客</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+
+        /* === CHANGED: styles for the EN-origin toggle === */
+        .lang-origin-toggle {
+            display: inline-flex; align-items: center; gap: .35rem;
+            cursor: default;
+        }
+        .lang-origin-toggle a {
+            color: inherit; text-decoration: none;
+            border-bottom: 1px dotted currentColor;
+        }
+        .lang-origin-toggle a:hover { color: #8b0000; border-bottom-color: #8b0000; }
+        .lang-origin-toggle .lang-sep { opacity: .6; }
+        .lang-origin-toggle .lang-current { font-weight: 600; }
+        /* === END CHANGED === */
+    </style>
+</head>
+<body class="lang-zh">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;">防火墙 · eBPF</small>
+            </span>
+        </div>
+
+        <!-- === CHANGED: EN toggle links to the original English blog === -->
+        <span class="lang-toggle lang-origin-toggle">
+            <i class="fas fa-globe"></i>
+            <a href="https://www.ipfire.org/blog/yes-another-architecture-ipfire-now-builds-for-loongarch"
+               target="_blank" rel="noopener"
+               title="阅读 IPFire 官方英文原文">EN <i class="fas fa-external-link-alt" style="font-size:.7em;"></i></a>
+            <span class="lang-sep">/</span>
+            <span class="lang-current">中文</span>
+        </span>
+        <!-- === END CHANGED === -->
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> 首页</a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-info-circle"></i> 关于</a>
+                <div class="dropdown-content">
+                    <a href="../project.html">LoongFire 项目</a>
+                    <a href="../team.html">团队</a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../loongarch-port.html" class="nav-link"><i class="fas fa-microchip"></i> 硬件</a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> Github</a>
+                <div class="dropdown-content">
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank">GitHub</a>
+                    <a href="https://gitee.com/loongfire" target="_blank">Gitee</a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link active"><i class="fas fa-pen-nib"></i> 博客</a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> 下载</a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank">龙架构</a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank">X86_64</a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> 演示</a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank">油管演示视频</a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank">龙芯迷你 PC 演示</a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank">Bilibili 视频集</a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> 联系</a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <div class="story-hero">
+            <h1>是的，又一个架构：IPFire 现已支持 LoongArch</h1>
+            <p class="subtitle">又一个架构？是的。去泡杯咖啡，让我告诉你为什么。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i> 2026-10-23
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-user"></i> Michael Tremer
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-language"></i> 译文
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">LoongArch</span>
+                <span class="story-tag">IPFire</span>
+                <span class="story-tag">Loongson</span>
+                <span class="story-tag">移植</span>
+                <span class="story-tag">译文</span>
+            </div>
+        </div>
+
+        <div class="story-card">
+            <div class="callout callout-info">
+                <b>原文出处：</b>本文译自 IPFire 官方博客
+                <a href="https://www.ipfire.org/blog/yes-another-architecture-ipfire-now-builds-for-loongarch" target="_blank" rel="noopener">"Yes, Another Architecture: IPFire Now Builds for LoongArch"</a>
+                （作者 Michael Tremer，2026-10-23）。
+                也可点击页首的 <b>EN</b> 直接阅读英文原文。
+            </div>
+        </div>
+
+        <div class="story-card">
+            <h2><i class="fas fa-seedling"></i> 又一个架构</h2>
+            <p>几周前我们向大家介绍了 RISC-V。今天：LoongArch。</p>
+            <p>又一个架构，你问？是的。去泡杯咖啡，让我告诉你为什么。</p>
+            <p>IPFire 现在又支持了一个新架构。LoongArch 加入 x86、ARM 和 RISC-V 的行列，成为我们支持的第四个 64 位架构，也是我们今年新增的第二个架构。某个构建服务器大概刚刚叹了口气。</p>
+        </div>
+
+        <div class="story-card">
+            <h2><i class="fas fa-heart"></i> 衷心感谢</h2>
+            <p>如果没有 Loongson 爱好者社区的朋友们，这一切都不会发生——他们赠送了我们构建硬件。我们是一个开源项目，没有人有义务送我们一台非常好的电脑。但他们还是送了，而且到货超快、手续极其简单，直接从中国寄来。</p>
+            <p>移植项目的生死取决于是否有真实硬件可供开发，而他们恰好给了我们这样的硬件。真心感谢。</p>
+        </div>
+
+        <div class="story-card">
+            <h2><i class="fas fa-microchip"></i> 认识这台机器</h2>
+            <p>这台机器围绕 Loongson 3A6000-HV 处理器、搭载于 Loongson XA61200 主板之上，现在是我们构建农场中最快的机器。它完成一次完整的 IPFire 构建仅需两个多小时。作为对比，我们的 RISC-V 构建在真实板卡上大约需要七个小时，而在模拟环境下曾需要 54 到 56 个小时——那种数字会让你怀疑自己的职业选择。</p>
+            <p>这并不意外。它不是又一款 SBC（单板计算机），而是一块尺寸合适的 DTX 主板，配有强劲的处理器和一把大风扇。它看起来就像一台来上班的机器。</p>
+            <p>有一点我必须坦率说明：它作为构建系统放在数据中心里，所以我还没能在它上面启动 IPFire。在模拟虚拟机中，它启动正常。是的，我知道，"在虚拟机里能跑"是硬件版的"在我机器上能跑"。但这是一个真正的里程碑：工具链可用，软件包能构建，结果能启动并运行。</p>
+        </div>
+
+        <div class="story-card">
+            <h2><i class="fas fa-question-circle"></i> 但为什么要做这件事？</h2>
+            <p>一个里程碑？却没有硬件来运行它？我知道你在想什么：我们在移植到一个本地商店买不到的 CPU 上。这有什么意义？</p>
+            <p>有几个很好的理由。</p>
+            <p><b>它证明了我们的构建是干净的：</b>每一个新架构都是一次压力测试。如果 IPFire 能在四个架构上构建并运行，那我们的工具链和构建系统显然不依赖于某一个宿主架构的怪癖。这同样是一种安全特性。如果 IPFire 能在不同的机器上独立重建，审计会更容易，bug 也更容易复现。</p>
+            <p><b>它给你选择：</b>我们要做厂商锁定的反面。当 IPFire 能在 x86、ARM、RISC-V 和 LoongArch 上运行时，你就不必被绑在 Intel、AMD 或任何单一厂商的路线图上。你可以按自己的条件选择硬件：最佳价格、最佳供应，或者你信任的路线图。研究人员、政府和关键基础设施运营者正在积极寻求避免依赖单一主导指令集，他们也应该拥有一款好的防火墙。</p>
+            <p><b>这是迄今最容易的移植：</b>部分是因为我们从之前的移植中学到了很多。部分是因为 LoongArch 做足了功课：支持已经上游进入 Linux 内核、GCC 以及其余工具链，以及几乎所有需要的地方。这不是一个早期阶段的架构。它已经成熟了。</p>
+            <p>而且，不，我们不是唯一做这种疯狂事情的团队。Debian 也即将支持 LoongArch，所以我们并不孤单。</p>
+            <p>即使你永远不会运行 LoongArch，你也会受益。一个更有弹性的构建和经过更好测试的软件，会让每一个架构上的防火墙都更好——包括此刻就在你鞋架后面的那一个。</p>
+        </div>
+
+        <div class="story-card">
+            <h2><i class="fas fa-forward"></i> 下一步</h2>
+            <p>我们的目标是增长 IPFire 在非 x86 硬件上的用户群。软件已经就绪，现在我们等待硬件跟上。如果你是构建 LoongArch、RISC-V 或 ARM 硬件的厂商，愿意与我们合作，我们很乐意听到你的消息。</p>
+            <p>如果你想自己尝试，每日构建镜像已经可用，软件包照常工作。请在开发邮件列表上告诉我们你的发现，并提出任何问题。</p>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i> 全部文章</a>
+            <a href="../index.html">首页 <i class="fas fa-arrow-right"></i></a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            龙架构开源防火墙
+            <span style="margin:0 0.5rem;">·</span>
+            © 2026 LoongFire 项目
+        </p>
+    </footer>
+
+    <!-- === CHANGED: keep site-wide language memory in sync (Chinese-only page) === -->
+    <script>
+        try { localStorage.setItem('loongfire-lang', 'zh'); } catch (e) {}
+    </script>
+    <!-- === END CHANGED === -->
+
+    <script src="../script.js"></script>
+</body>
+</html>
