@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XDP Multi-Program Attachment in Plain English · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .92rem; }
+        .story-card th, .story-card td { border: 1px solid #e6dcc8; padding: .5rem .7rem; text-align: left; color: #3a3126; }
+        .story-card th { background: #f6edda; color: #6b4a12; }
+        .diagram-wrap {
+            background: #fffdf7;
+            border: 1px solid #e6dcc8;
+            border-radius: 10px;
+            padding: 1.2rem;
+            margin: 1.2rem 0;
+            overflow-x: auto;
+        }
+        .diagram-wrap svg { display: block; width: 100%; height: auto; min-width: 600px; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link active"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <div class="story-hero">
+            <h1 data-lang="en">XDP Multi-Program Attachment in Plain English</h1>
+            <h1 data-lang="zh">用平实语言读懂 XDP 多程序挂载</h1>
+            <p class="subtitle" data-lang="en">Nikolay Aleksandrov's 15-patch series lets several BPF programs share one device's XDP hook — with kernel-arbitrated ownership, ordering and a new XDP_NEXT verdict. And it directly affects how LoongFire chains its XDP features.</p>
+            <p class="subtitle" data-lang="zh">Nikolay Aleksandrov 的 15 个补丁让多个 BPF 程序共享同一设备的 XDP 钩子——由内核仲裁所有权与顺序，并引入新的 XDP_NEXT 判决。这直接影响 LoongFire 串联其 XDP 特性的方式。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-11</span><span data-lang="zh">2026-12-11</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-microchip"></i>
+                <span data-lang="en">eBPF</span><span data-lang="zh">eBPF</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">eBPF</span>
+                <span class="story-tag">XDP</span>
+                <span class="story-tag">kernel</span>
+                <span class="story-tag">bpf_mprog</span>
+                <span class="story-tag">networking</span>
+            </div>
+        </div>
+
+        <div class="story-card">
+            <div class="callout callout-info">
+                <span data-lang="en"><b>Source:</b> This is a plain-English explanation of the patch series
+                    <a href="https://lore.kernel.org/bpf/DNIEB6OZF3BR.10FIRPB11BCP2@gmail.com/T/#m7d98f0148c5a086c128f71e276b714785a8495c5" target="_blank" rel="noopener">"bpf, xdp: multi-program XDP attachment"</a>
+                    by Nikolay Aleksandrov on the Linux BPF mailing list (2026-12-11).</span>
+                <span data-lang="zh"><b>原文出处：</b>本文是对 Nikolay Aleksandrov 在 Linux BPF 邮件列表上发布的补丁集
+                    <a href="https://lore.kernel.org/bpf/DNIEB6OZF3BR.10FIRPB11BCP2@gmail.com/T/#m7d98f0148c5a086c128f71e276b714785a8495c5" target="_blank" rel="noopener">"bpf, xdp: multi-program XDP attachment"</a>
+                    的平实解读（2026-12-11）。</span>
+            </div>
+        </div>
+
+        <!-- ===================== DIAGRAM (shown in both languages) ===================== -->
+        <div class="story-card">
+            <h2 data-lang="en"><i class="fas fa-project-diagram"></i> The Whole Picture in One Glance</h2>
+            <h2 data-lang="zh"><i class="fas fa-project-diagram"></i> 一图看懂整体架构</h2>
+            <p data-lang="en">How the wrapper and the member chain relate to the driver and the legacy program:</p>
+            <p data-lang="zh">wrapper 与成员链如何与驱动、legacy 程序相互关联：</p>
+
+            <div class="diagram-wrap">
+            <svg viewBox="0 0 760 620" role="img" aria-labelledby="xdpTitle xdpDesc" xmlns="http://www.w3.org/2000/svg">
+                <title id="xdpTitle">XDP multi-program attachment architecture</title>
+                <desc id="xdpDesc">The driver installs one wrapper program via XDP_SETUP_PROG. The wrapper walks an ordered, RCU-published array of BPF member programs. Each member returns a verdict; XDP_NEXT hands the packet to the next member. The legacy netlink/BPF_XDP program runs last in its own slot.</desc>
+
+                <defs>
+                    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#8b0000"/>
+                    </marker>
+                    <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#a35f1a"/>
+                    </marker>
+                    <style>
+                        .b  { fill:#fffdf7; stroke:#e6dcc8; stroke-width:1.5; rx:10; }
+                        .bk { fill:#f6edda; stroke:#d9a441; stroke-width:1.5; rx:10; }
+                        .bh { fill:#fff4e0; stroke:#d9a441; stroke-width:2; rx:10; }
+                        .t  { font-family:'Segoe UI',system-ui,sans-serif; fill:#1f2f34; }
+                        .tt { font-size:14px; font-weight:700; }
+                        .ts { font-size:11px; fill:#6b5f4e; }
+                        .tl { font-size:10.5px; fill:#8a7c67; font-style:italic; }
+                        .f  { stroke:#8b0000; stroke-width:2; fill:none; marker-end:url(#a); }
+                        .fu { stroke:#a35f1a; stroke-width:2; fill:none; stroke-dasharray:6 4; marker-end:url(#am); }
+                    </style>
+                </defs>
+
+                <!-- driver -->
+                <rect class="b" x="180" y="16" width="400" height="56"/>
+                <text class="t tt" x="380" y="40" text-anchor="middle">Network driver</text>
+                <text class="t ts" x="380" y="58" text-anchor="middle">unchanged — sees one ordinary XDP program</text>
+
+                <!-- wrapper -->
+                <rect class="bk" x="180" y="108" width="400" height="72"/>
+                <text class="t tt" x="380" y="134" text-anchor="middle">Wrapper  (installed via XDP_SETUP_PROG)</text>
+                <text class="t ts" x="380" y="154" text-anchor="middle">walks an RCU-published snapshot · direct-call image or C loop</text>
+
+                <!-- members -->
+                <rect class="b" x="20"  y="236" width="150" height="64"/>
+                <text class="t tt" x="95"  y="262" text-anchor="middle">Member 1</text>
+                <text class="t ts" x="95"  y="280" text-anchor="middle">bpf_link</text>
+
+                <rect class="b" x="192" y="236" width="150" height="64"/>
+                <text class="t tt" x="267" y="262" text-anchor="middle">Member 2</text>
+                <text class="t ts" x="267" y="280" text-anchor="middle">bpf_link</text>
+
+                <rect class="b" x="364" y="236" width="150" height="64"/>
+                <text class="t tt" x="439" y="262" text-anchor="middle">Member 3</text>
+                <text class="t ts" x="439" y="280" text-anchor="middle">bpf_link</text>
+
+                <rect class="b" x="536" y="236" width="150" height="64"/>
+                <text class="t tt" x="611" y="262" text-anchor="middle">Legacy</text>
+                <text class="t ts" x="611" y="280" text-anchor="middle">netlink / BPF_XDP</text>
+
+                <!-- XDP_NEXT arrows between members -->
+                <path class="f" d="M170,268 L192,268"/>
+                <path class="f" d="M342,268 L364,268"/>
+                <path class="f" d="M514,268 L536,268"/>
+                <text class="t tl" x="181" y="258" text-anchor="middle">NEXT</text>
+                <text class="t tl" x="353" y="258" text-anchor="middle">NEXT</text>
+                <text class="t tl" x="525" y="258" text-anchor="middle">NEXT</text>
+
+                <!-- wrapper -> members -->
+                <path class="f" d="M380,180 L380,210 L95,210 L95,236"/>
+                <text class="t tl" x="250" y="204" text-anchor="middle">ordered execution</text>
+
+                <!-- verdicts out -->
+                <rect class="bh" x="20"  y="360" width="666" height="56"/>
+                <text class="t tt" x="353" y="384" text-anchor="middle">Verdicts: PASS · DROP · TX · REDIRECT · ABORTED</text>
+                <text class="t ts" x="353" y="402" text-anchor="middle">all terminal — they stop the chain immediately</text>
+
+                <!-- verdict arrows down -->
+                <path class="f" d="M95,300 L95,360"/>
+                <path class="f" d="M267,300 L267,360"/>
+                <path class="f" d="M439,300 L439,360"/>
+                <path class="f" d="M611,300 L611,360"/>
+
+                <!-- XDP_NEXT from legacy = PASS -->
+                <text class="t tl" x="611" y="330" text-anchor="middle">XDP_NEXT = XDP_PASS</text>
+
+                <!-- control plane -->
+                <rect class="b" x="180" y="472" width="400" height="72"/>
+                <text class="t tt" x="380" y="498" text-anchor="middle">Control plane: bpf_mprog</text>
+                <text class="t ts" x="380" y="518" text-anchor="middle">BPF_F_BEFORE / AFTER · expected_revision · BPF_PROG_QUERY</text>
+
+                <path class="fu" d="M380,472 L380,440"/>
+                <text class="t tl" x="420" y="456">RTNL + device lock · updates swap the snapshot</text>
+
+                <text class="t tl" x="380" y="590" text-anchor="middle">No driver changes needed · stacked devices (bonds) propagate the wrapper unchanged</text>
+            </svg>
+            </div>
+
+            <p data-lang="en">Read it as four layers:</p>
+            <p data-lang="zh">可以按四层来理解：</p>
+            <ul data-lang="en">
+                <li><b>Driver layer:</b> installs exactly one program — the wrapper — so no driver changes are needed.</li>
+                <li><b>Wrapper layer:</b> owns the ordered member list and calls each member directly (via a JIT-generated image, or a C loop fallback).</li>
+                <li><b>Member layer:</b> each <code>bpf_link</code> is one application's program. <code>XDP_NEXT</code> passes the packet to the next member; any other verdict is terminal.</li>
+                <li><b>Control plane:</b> <code>bpf_mprog</code> provides ordering, revisions and queries, exactly as for tcx and netkit.</li>
+            </ul>
+            <ul data-lang="zh">
+                <li><b>驱动层：</b>只安装一个程序——wrapper——因此无需改动任何驱动。</li>
+                <li><b>wrapper 层：</b>持有有序的成员列表，并直接调用每个成员（通过 JIT 生成的直接调用镜像，或退回到 C 循环）。</li>
+                <li><b>成员层：</b>每个 <code>bpf_link</code> 对应一个应用程序的程序。<code>XDP_NEXT</code> 把报文交给下一个成员；其他任何判决都是终止性的。</li>
+                <li><b>控制面：</b><code>bpf_mprog</code> 提供排序、版本与查询，与 tcx、netkit 完全一致。</li>
+            </ul>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-lightbulb"></i> The Core Idea</h2>
+                <p>This is a 15-patch series from Nikolay Aleksandrov that lets <b>several BPF programs share the XDP hook of a network device</b>. Today a device accepts a single XDP program per mode, so independent applications — load balancers, DDoS mitigation, firewalls, CNIs, observability agents — have no safe way to coexist on the same host. Netlink's last writer silently replaces the others; a <code>BPF_XDP</code> link locks everybody else out.</p>
+                <p>The proposal: each program attaches with its own <code>bpf_link</code> through a new <code>BPF_XDP_INGRESS</code> attach type. Programs are ordered and queried with the <code>bpf_mprog</code> API that tcx and netkit already use, and a program returns the new <code>XDP_NEXT</code> verdict to hand the packet to the next one. The existing netlink and <code>BPF_XDP</code> link interfaces keep working unchanged, and their program runs after the links.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-history"></i> Why: the Ownership Problem</h2>
+                <p>XDP is used by many independent applications, but a device accepts one program per mode:</p>
+                <ul>
+                    <li><b>netlink:</b> the last writer silently replaces the others.</li>
+                    <li><b>BPF_XDP link:</b> the first owner locks everybody else out.</li>
+                    <li><b>libxdp dispatcher:</b> the only workaround today — it chains programs with <code>freplace</code>, but it works only if every application uses libxdp and its pinned state, needs freplace support, and nothing in the kernel stops a non-libxdp user from replacing the dispatcher.</li>
+                </ul>
+                <p>tc already solved this with links on top of <code>bpf_mprog</code> in tcx. XDP is the remaining networking hook without kernel-arbitrated multi-user support, and this series closes that gap with the same model — so applications get ownership, ordering and introspection <b>from the kernel</b>, not from a userspace convention.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-cogs"></i> Design: the 11 Building Blocks</h2>
+                <ol>
+                    <li><b>Links only, one attach type, the mode in <code>link_create</code>.</b> Each application owns its attachment and detaches automatically when it goes away, as with tcx and netkit. A single <code>BPF_XDP_INGRESS</code> type is used because attach types are scarce (BPF tokens track them in a 64-bit mask), and XDP already names its modes with <code>XDP_FLAGS_SKB_MODE</code> / <code>XDP_FLAGS_DRV_MODE</code>.</li>
+                    <li><b><code>bpf_mprog</code> for ordering, revisions and queries.</b> <code>BPF_F_BEFORE</code>/<code>BPF_F_AFTER</code> placement, <code>expected_revision</code> and <code>BPF_PROG_QUERY</code> behave exactly as for tcx and netkit, and libbpf and bpftool reuse their mprog support. This keeps the XDP-specific part small.</li>
+                    <li><b>A wrapper program installed through <code>XDP_SETUP_PROG</code>.</b> Drivers see one ordinary XDP program, so no driver changes are needed, stacked devices such as bonds propagate it unchanged, and driver reference counting stays the same. The chain state is allocated together with the wrapper because a driver may hold the wrapper after the device is unregistered.</li>
+                    <li><b>The legacy program keeps a dedicated slot and runs last.</b> Netlink and <code>BPF_XDP</code> link users need no opt-in and keep their verdict semantics. A device with only a legacy program does not use the wrapper, so its fast path is untouched.</li>
+                    <li><b>A new <code>XDP_NEXT</code> verdict.</b> Every existing verdict, <code>XDP_PASS</code> included, is terminal, so passing a packet on needs its own verdict, mirroring <code>TCX_NEXT</code>. <code>XDP_NEXT</code> from the last link means <code>XDP_PASS</code>, and a redirect left pending by a program that returned <code>XDP_NEXT</code> is discarded.</li>
+                    <li><b>An RCU-published, double-buffered snapshot of the members.</b> The fast path reads one pointer and walks a flat array with no locking or allocation. Updates run under RTNL and the device instance lock, like the existing XDP control path.</li>
+                    <li><b>A JIT-generated direct-call image, built in <code>kernel/bpf/mprog.c</code>.</b> Calling every member indirectly costs a retpoline or an IBT/FineIBT check per program. The image calls the members directly and stops at the first verdict other than "next". Members are called with a resolved <code>BPF_CALL</code>, as for helpers, which the JIT turns into a direct call. It is gated per architecture by <code>bpf_jit_supports_prog_calls()</code>, shows up in kallsyms as <code>bpf_mprog</code>, and is generic so tcx and netkit can use it later. The wrapper falls back to a C loop while BPF statistics are enabled, or when no image can be built.</li>
+                    <li><b>Fragment support is fixed per native chain.</b> Drivers size their buffers from the installed program, so the first native link fixes fragment support until the last attachment is removed. Generic mode chains always see linear packets.</li>
+                    <li><b>One query view of the execution order.</b> <code>BPF_PROG_QUERY</code> returns the links in order followed by the legacy program, flagged with <code>BPF_XDP_LEGACY_PROG</code>.</li>
+                    <li><b>Kernel-internal programs stay invisible.</b> The wrapper and the images never get a program ID and emit no unload audit records or perf events.</li>
+                    <li><b>Introspection and tracing.</b> <code>bpftool net show</code> lists each chain in execution order and <code>bpftool link show</code> reports the attach type and mode of every XDP link. rtnetlink reports a mode with multi links as attached, but only reports a program ID for the legacy program.</li>
+                </ol>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-tachometer-alt"></i> Performance</h2>
+                <p>Dispatch cost per packet, measured in a VM on an AMD Ryzen 9 3950X (Zen 2, retpolines) by running the installed generic XDP program in a loop on a prepared <code>xdp_buff</code>. Members do a bounds check and an ethertype compare and return <code>XDP_NEXT</code>. Median of three runs:</p>
+                <table>
+                    <thead>
+                        <tr><th>Programs</th><th>C loop</th><th>Direct-call image</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>1</td><td>17.7 ns</td><td>9.6 ns</td></tr>
+                        <tr><td>2</td><td>30.0 ns</td><td>13.4 ns</td></tr>
+                        <tr><td>4</td><td>65.2 ns</td><td>21.3 ns</td></tr>
+                        <tr><td>6</td><td>95.1 ns</td><td>30.3 ns</td></tr>
+                    </tbody>
+                </table>
+                <p>A single legacy program without the wrapper costs 3.3 ns, unchanged by this series. A prototype that uses the same image for tcx and netkit cuts their dispatch cost by roughly 40–50% with four to six programs. CPUs with eIBRS and no retpolines will see smaller, but still per-program, savings.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-exclamation-triangle"></i> Limits and Scope</h2>
+                <ul>
+                    <li><b>Only x86-64 is enabled.</b> The resolved call encodes the member as an <code>s32</code> offset from <code>__bpf_call_base</code>, which always fits on x86-64. arm64 allocates BPF JIT images anywhere in vmalloc, so the offset usually does not fit and the wrapper runs the C loop. arm64 needs a kernel-internal call form that names the member instead of encoding its address, and since it has no retpolines the gain has to be measured on arm64 hardware first.</li>
+                    <li><b>Offload mode is not supported.</b></li>
+                    <li><b>Using the direct-call image for tcx and netkit, and enabling it on arm64, is left to a follow-up series.</b></li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-dragon"></i> LoongFire's Perspective</h2>
+                <p><b>Today:</b> LoongFire uses the libxdp dispatcher to chain XDP programs — exactly the userspace workaround this series replaces. That means our XDP-based features (the SYNPROXY mitigation, DNSBL, IP blocklists, location blocking) depend on every component using libxdp and its pinned state, on <code>freplace</code> support, and on nothing else replacing the dispatcher. Once this series lands, LoongFire could attach each feature as its own <code>bpf_link</code> and let the kernel arbitrate ownership and ordering — no dispatcher, no pinned-state convention.</p>
+                <p><b>Future idea for LoongArch:</b> the JIT direct-call image is currently enabled only on x86-64. arm64 is excluded because it allocates BPF JIT images anywhere in vmalloc, so the <code>s32</code> offset from <code>__bpf_call_base</code> usually doesn't fit. LoongArch has the same constraint, so it would fall back to the C loop (correct, but slower). A worthwhile follow-up is a kernel-internal call form that names the member instead of encoding its address — which would let both arm64 and LoongArch use the direct-call image, closing the dispatch-cost gap on the architectures LoongFire actually targets.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-layer-group"></i> Series Layout and Testing</h2>
+                <p>Patches 1–2 split XDP program validation from installation and track whether a mode is active through the installed program. Patches 3–5 add the generic pieces (no unload events for programs without an ID, the JIT capability hook, the direct-call image generator). Patch 6 declares the existing XDP attach helpers; patch 7 adds XDP multi links; patch 8 runs the legacy program after them; patches 9–11 add the query, the link info, and factor out per-member mprog query writes; patches 12–13 add libbpf and bpftool support; patch 14 the selftests; patch 15 the documentation.</p>
+                <p>The new <code>xdp_multi</code> selftest covers ordering, verdicts, the legacy slot, redirects, fragments and device unregister in generic and native mode. The existing <code>xdp</code>, <code>tc_links</code>, <code>tc_opts</code> and <code>tc_netkit</code> selftests pass on a kernel with lockdep, KASAN and kmemleak, and netdevsim was used to exercise drivers that reject program removal and the ethtool header-data-split interaction. Builds were checked with and without <code>CONFIG_BPF_JIT</code>.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-list-ol"></i> TL;DR</h2>
+                <ol>
+                    <li><b>One hook, many programs.</b> Each application attaches its own <code>bpf_link</code>; the kernel arbitrates ownership instead of userspace convention.</li>
+                    <li><b>The driver is untouched.</b> It installs one wrapper via <code>XDP_SETUP_PROG</code>; the wrapper walks the ordered members.</li>
+                    <li><b><code>XDP_NEXT</code> is the new "pass to next".</b> All existing verdicts stay terminal; <code>XDP_NEXT</code> from the last link means <code>XDP_PASS</code>.</li>
+                    <li><b><code>bpf_mprog</code> gives ordering, revisions and queries</b> — the same machinery as tcx and netkit.</li>
+                    <li><b>Speed comes from a JIT direct-call image,</b> enabled on x86-64 only; otherwise the wrapper falls back to a C loop.</li>
+                    <li><b>Why it matters for LoongFire:</b> it replaces the libxdp dispatcher we use today, and a LoongArch-friendly direct-call form would let us get the fast path on the architecture we target.</li>
+                </ol>
+                <div class="callout callout-success">
+                    In one sentence: this is "tcx for XDP" — several BPF programs share one XDP hook with kernel-arbitrated ownership, ordering and introspection, while drivers, stacked devices and the legacy netlink/BPF_XDP interfaces keep working unchanged.
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-lightbulb"></i> 核心思想</h2>
+                <p>这是 Nikolay Aleksandrov 的 15 个补丁，让<b>多个 BPF 程序共享同一网络设备的 XDP 钩子</b>。目前一个设备每种模式只接受一个 XDP 程序，于是相互独立的应用程序——负载均衡、DDoS 缓解、防火墙、CNI、可观测性代理——在同一主机上无法安全共存。netlink 的后写者会悄悄替换前者；<code>BPF_XDP</code> link 则把其他所有人锁在外面。</p>
+                <p>提案是：每个程序通过新的 <code>BPF_XDP_INGRESS</code> attach 类型，以自己的 <code>bpf_link</code> 挂载。程序用 tcx 和 netkit 已在使用的 <code>bpf_mprog</code> API 排序和查询，程序返回新的 <code>XDP_NEXT</code> 判决把报文交给下一个。现有 netlink 与 <code>BPF_XDP</code> link 接口保持不变，其程序在 links 之后运行。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-history"></i> 为什么：所有权问题</h2>
+                <p>XDP 被许多独立应用使用，但一个设备每种模式只接受一个程序：</p>
+                <ul>
+                    <li><b>netlink：</b>后写者悄悄替换前者。</li>
+                    <li><b>BPF_XDP link：</b>第一个持有者把其他所有人锁在外面。</li>
+                    <li><b>libxdp dispatcher：</b>目前唯一的变通办法——用 <code>freplace</code> 把程序串起来，但前提是每个应用都用 libxdp 及其固定状态、需要 freplace 支持，而且内核里没有任何东西能阻止非 libxdp 用户替换这个 dispatcher。</li>
+                </ul>
+                <p>tc 早已通过在 tcx 中用 <code>bpf_mprog</code> 之上的 links 解决了这个问题。XDP 是最后一个没有内核仲裁多用户支持的网络钩子，本补丁集用同样的模型补上这个缺口——让应用<b>从内核</b>而不是从用户空间约定获得所有权、顺序与内省能力。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-cogs"></i> 设计：11 个构件</h2>
+                <ol>
+                    <li><b>只用 links，一个 attach 类型，模式放在 <code>link_create</code>。</b>每个应用拥有自己的挂载，并在其消失时自动分离，与 tcx、netkit 一致。只用单一的 <code>BPF_XDP_INGRESS</code> 类型，因为 attach 类型很稀缺（BPF token 用 64 位掩码跟踪它们），而 XDP 已用 <code>XDP_FLAGS_SKB_MODE</code> / <code>XDP_FLAGS_DRV_MODE</code> 命名模式。</li>
+                    <li><b><code>bpf_mprog</code> 负责排序、版本与查询。</b><code>BPF_F_BEFORE</code>/<code>BPF_F_AFTER</code> 放置、<code>expected_revision</code> 与 <code>BPF_PROG_QUERY</code> 的行为与 tcx、netkit 完全一致，libbpf 与 bpftool 复用其 mprog 支持。这让 XDP 特有部分保持很小。</li>
+                    <li><b>通过 <code>XDP_SETUP_PROG</code> 安装一个 wrapper 程序。</b>驱动看到的是一个普通 XDP 程序，因此无需改动驱动，bond 等堆叠设备会原样传递它，驱动的引用计数也保持不变。链状态与 wrapper 一起分配，因为设备注销后驱动仍可能持有 wrapper。</li>
+                    <li><b>legacy 程序保留专用槽位并最后运行。</b>netlink 与 <code>BPF_XDP</code> link 用户无需选择加入，判决语义不变。只有 legacy 程序的设备不使用 wrapper，其快速路径不受影响。</li>
+                    <li><b>新的 <code>XDP_NEXT</code> 判决。</b>所有现有判决（包括 <code>XDP_PASS</code>）都是终止性的，所以把报文传下去需要自己的判决，对应 <code>TCX_NEXT</code>。最后一个 link 返回 <code>XDP_NEXT</code> 意味着 <code>XDP_PASS</code>；程序返回 <code>XDP_NEXT</code> 时遗留的 redirect 会被丢弃。</li>
+                    <li><b>RCU 发布、双缓冲的成员快照。</b>快速路径只读一个指针并遍历平坦数组，无锁、无分配。更新在 RTNL 与设备实例锁下进行，与现有 XDP 控制路径一致。</li>
+                    <li><b>JIT 生成的直接调用镜像，构建于 <code>kernel/bpf/mprog.c</code>。</b>间接调用每个成员，每个程序都要付出一次 retpoline 或 IBT/FineIBT 检查的代价。镜像直接调用成员，并在第一个非"next"判决处停止。成员以解析后的 <code>BPF_CALL</code> 调用（与 helper 类似），由 JIT 转成直接调用。它按架构由 <code>bpf_jit_supports_prog_calls()</code> 门控，在 kallsyms 中显示为 <code>bpf_mprog</code>，并且是通用的，tcx 与 netkit 以后也能用。启用 BPF 统计时，或无法构建镜像时，wrapper 退回到 C 循环。</li>
+                    <li><b>分片支持按原生链固定。</b>驱动根据已安装程序确定缓冲区大小，因此第一个原生 link 固定分片支持，直到最后一个挂载被移除。通用模式链始终看到线性报文。</li>
+                    <li><b>执行顺序的单一查询视图。</b><code>BPF_PROG_QUERY</code> 按顺序返回 links，随后是 legacy 程序，并标记 <code>BPF_XDP_LEGACY_PROG</code>。</li>
+                    <li><b>内核内部程序保持不可见。</b>wrapper 与镜像永远不获得程序 ID，也不产生卸载审计记录或 perf 事件。</li>
+                    <li><b>内省与追踪。</b><code>bpftool net show</code> 按执行顺序列出每条链，<code>bpftool link show</code> 报告每个 XDP link 的 attach 类型与模式。rtnetlink 把带多 links 的模式报告为已挂载，但只为 legacy 程序报告程序 ID。</li>
+                </ol>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-tachometer-alt"></i> 性能</h2>
+                <p>每报文分发开销，在 AMD Ryzen 9 3950X（Zen 2，retpolines）的虚拟机中，对准备好的 <code>xdp_buff</code> 循环运行已安装的通用 XDP 程序测得。成员做一次边界检查和一次 ethertype 比较并返回 <code>XDP_NEXT</code>。三次运行的中位数：</p>
+                <table>
+                    <thead>
+                        <tr><th>程序数</th><th>C 循环</th><th>直接调用镜像</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>1</td><td>17.7 ns</td><td>9.6 ns</td></tr>
+                        <tr><td>2</td><td>30.0 ns</td><td>13.4 ns</td></tr>
+                        <tr><td>4</td><td>65.2 ns</td><td>21.3 ns</td></tr>
+                        <tr><td>6</td><td>95.1 ns</td><td>30.3 ns</td></tr>
+                    </tbody>
+                </table>
+                <p>单个 legacy 程序不用 wrapper 的开销是 3.3 ns，本补丁集没有改变它。对 tcx 与 netkit 使用同一镜像的原型，在四到六个程序时把它们的调度开销降低约 40–50%。带 eIBRS 且无 retpolines 的 CPU 收益更小，但仍按程序计。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-exclamation-triangle"></i> 限制与范围</h2>
+                <ul>
+                    <li><b>仅启用 x86-64。</b>解析调用把成员编码为相对 <code>__bpf_call_base</code> 的 <code>s32</code> 偏移，在 x86-64 上总能放下。arm64 在 vmalloc 任意位置分配 BPF JIT 镜像，偏移通常放不下，wrapper 会走 C 循环。arm64 需要一种内核内部调用形式，用名字而非编码地址来指定成员；又因它没有 retpolines，收益须先在 arm64 硬件上实测。</li>
+                    <li><b>不支持 offload 模式。</b></li>
+                    <li><b>把直接调用镜像用于 tcx 与 netkit、以及在 arm64 上启用，留待后续补丁集。</b></li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-dragon"></i> LoongFire 的视角</h2>
+                <p><b>现状：</b>LoongFire 目前使用 libxdp dispatcher 来串联 XDP 程序——这正是本补丁集所要取代的用户空间变通方案。这意味着我们的 XDP 特性（SYNPROXY 缓解、DNSBL、IP 黑名单、地区封锁）依赖每个组件都使用 libxdp 及其固定状态、依赖 <code>freplace</code> 支持，并依赖没有其他东西替换 dispatcher。本补丁集合入后，LoongFire 可以把每个特性作为独立的 <code>bpf_link</code> 挂载，由内核仲裁所有权与顺序——不再需要 dispatcher，也不再需要固定状态约定。</p>
+                <p><b>面向龙架构的未来设想：</b>JIT 直接调用镜像目前仅在 x86-64 启用。arm64 被排除，是因为它在 vmalloc 任意位置分配 BPF JIT 镜像，相对 <code>__bpf_call_base</code> 的 <code>s32</code> 偏移通常放不下。龙架构有同样的约束，因此会退回 C 循环（正确，但更慢）。一个值得做的后续工作是引入一种内核内部调用形式，用名字而非编码地址来指定成员——这样 arm64 与龙架构都能使用直接调用镜像，在 LoongFire 实际面向的架构上弥补调度开销差距。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-layer-group"></i> 补丁布局与测试</h2>
+                <p>补丁 1–2 把 XDP 程序校验与安装分离，并通过已安装程序跟踪某模式是否活跃。补丁 3–5 加入通用构件（无 ID 的程序不产生卸载事件、JIT 能力钩子、直接调用镜像生成器）。补丁 6 声明现有 XDP attach helper；补丁 7 加入 XDP 多 links；补丁 8 在其后运行 legacy 程序；补丁 9–11 加入查询、link 信息，并抽出每成员 mprog 查询写入；补丁 12–13 加入 libbpf 与 bpftool 支持；补丁 14 自测；补丁 15 文档。</p>
+                <p>新的 <code>xdp_multi</code> 自测覆盖排序、判决、legacy 槽位、redirect、分片与设备注销，涵盖通用与原生模式。现有的 <code>xdp</code>、<code>tc_links</code>、<code>tc_opts</code> 与 <code>tc_netkit</code> 自测在启用 lockdep、KASAN 与 kmemleak 的内核上通过；并用 netdevsim 测试了拒绝移除程序的驱动以及 ethtool header-data-split 的交互。构建在有无 <code>CONFIG_BPF_JIT</code> 两种情况下都检查过。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-list-ol"></i> 原文要点速览（TL;DR）</h2>
+                <ol>
+                    <li><b>一个钩子，多个程序。</b>每个应用挂载自己的 <code>bpf_link</code>；所有权由内核仲裁，而非用户空间约定。</li>
+                    <li><b>驱动不变。</b>驱动通过 <code>XDP_SETUP_PROG</code> 安装一个 wrapper；wrapper 遍历有序成员。</li>
+                    <li><b><code>XDP_NEXT</code> 是新的"交给下一个"。</b>所有现有判决仍为终止性；最后一个 link 返回 <code>XDP_NEXT</code> 等于 <code>XDP_PASS</code>。</li>
+                    <li><b><code>bpf_mprog</code> 提供排序、版本与查询</b>——与 tcx、netkit 同一套机制。</li>
+                    <li><b>速度来自 JIT 直接调用镜像，</b>仅在 x86-64 启用；否则 wrapper 退回 C 循环。</li>
+                    <li><b>对 LoongFire 的意义：</b>它取代了我们目前使用的 libxdp dispatcher；一个对龙架构友好的直接调用形式，能让我们在目标架构上获得快速路径。</li>
+                </ol>
+                <div class="callout callout-success">
+                    一句话总结：这是"XDP 版的 tcx"——多个 BPF 程序共享一个 XDP 钩子，所有权、顺序与内省由内核仲裁，同时驱动、堆叠设备以及 legacy netlink/BPF_XDP 接口保持不变。
+                </div>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>

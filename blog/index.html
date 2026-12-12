@@ -115,6 +115,31 @@
 
             <li class="post-card">
                 <h2>
+                    <a href="2026-12-11-xdp-multi-program-explained.html?lang=en" data-lang="en">XDP Multi-Program Attachment in Plain English</a>
+                    <a href="2026-12-11-xdp-multi-program-explained.html?lang=zh" data-lang="zh">用平实语言读懂 XDP 多程序挂载</a>
+                </h2>
+                <p class="post-meta">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span data-lang="en">2026-12-11 · LoongFire Team</span>
+                    <span data-lang="zh">2026-12-11 · LoongFire 团队</span>
+                </p>
+                <p class="post-excerpt" data-lang="en">
+                    Nikolay Aleksandrov's 15-patch series lets several BPF programs share one device's XDP hook: each program attaches with its own bpf_link, bpf_mprog provides ordering and queries, a wrapper keeps drivers unchanged, and a new XDP_NEXT verdict hands packets down the chain. With an SVG architecture diagram, a six-point TL;DR, and a note on why it matters for LoongFire (it replaces the libxdp dispatcher we use today, and a LoongArch-friendly direct-call form would bring the fast path to our target architecture).
+                </p>
+                <p class="post-excerpt" data-lang="zh">
+                    Nikolay Aleksandrov 的 15 个补丁让多个 BPF 程序共享同一设备的 XDP 钩子：每个程序以自己的 bpf_link 挂载，bpf_mprog 提供排序与查询，wrapper 让驱动保持不变，新的 XDP_NEXT 判决把报文沿链传下去。附 SVG 架构图、六点速览，以及它对 LoongFire 的意义（它取代了我们目前使用的 libxdp dispatcher；一个对龙架构友好的直接调用形式，能把快速路径带到我们的目标架构）。
+                </p>
+                <div class="post-tags">
+                    <span class="post-tag">eBPF</span>
+                    <span class="post-tag">XDP</span>
+                    <span class="post-tag">kernel</span>
+                    <span class="post-tag">bpf_mprog</span>
+                    <span class="post-tag">networking</span>
+                </div>
+            </li>
+
+            <li class="post-card">
+                <h2>
                     <a href="2026-12-11-bpf-nic-drivers-explained.html?lang=en" data-lang="en">BPF NIC Drivers in Plain English: When a Driver Bug Just Restarts the Driver</a>
                     <a href="2026-12-11-bpf-nic-drivers-explained.html?lang=zh" data-lang="zh">用平实语言读懂 BPF 网卡驱动：驱动出 Bug，只是重启驱动</a>
                 </h2>
