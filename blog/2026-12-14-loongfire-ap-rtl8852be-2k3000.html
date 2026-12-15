@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Making LoongFire's Wireless AP Work on Loongson 2K3000: RTL8852BE Pitfalls and Fixes · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card pre {
+            background: #f3ece0; padding: .9rem 1.1rem; border-radius: 6px;
+            overflow-x: auto; font-size: .88em; color: #4a2a1a;
+            font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+        }
+        .story-card pre code { background: none; padding: 0; color: inherit; }
+        .story-card table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .92rem; }
+        .story-card th, .story-card td { border: 1px solid #e6dcc8; padding: .5rem .7rem; text-align: left; color: #3a3126; }
+        .story-card th { background: #f6edda; color: #6b4a12; }
+        .diagram-wrap {
+            background: #fffdf7;
+            border: 1px solid #e6dcc8;
+            border-radius: 10px;
+            padding: 1.2rem;
+            margin: 1.2rem 0;
+            overflow-x: auto;
+        }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link active"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <div class="story-hero">
+            <h1 data-lang="en">Making LoongFire's Wireless AP Work on Beelink MEPro Loongson 2K3000: RTL8852BE Pitfalls and Fixes</h1>
+            <h1 data-lang="zh">零刻 MEPro 龙芯版2K3000 上让 LoongFire 无线接入点工作：RTL8852BE 的踩坑与修复记录</h1>
+            <p class="subtitle" data-lang="en">It works — but only after fixing three layers at once: a driver power-management defect, hostapd's channel-selection trap, and the firewall's default blocking of the Blue zone.</p>
+            <p class="subtitle" data-lang="zh">能通，但需要同时处理三层问题——驱动层的电源管理缺陷、hostapd 的信道选择陷阱，以及防火墙对 Blue 区域的默认拦截。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-14</span><span data-lang="zh">2026-12-14</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-microchip"></i>
+                <span data-lang="en">Loongson 2K3000</span><span data-lang="zh">龙芯 2K3000</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">Loongson 2K3000</span>
+                <span class="story-tag">RTL8852BE</span>
+                <span class="story-tag">Wireless</span>
+                <span class="story-tag">hostapd</span>
+                <span class="story-tag">rtw89</span>
+                <span class="story-tag">Blue zone</span>
+            </div>
+        </div>
+
+        <div class="story-card">
+            <div class="callout callout-info">
+                <span data-lang="en"><b>TL;DR:</b> On the MEPro Loongson 2K3000 device, running LoongFire's Blue wireless AP with a Realtek RTL8852BE works — but three problems must be fixed together: (1) the rtw89 driver's power-management defect, (2) hostapd channel selection, and (3) the firewall's default blocking of Blue-zone access to the device itself (including DNS). Miss any one and you get either frequent disconnects or clients that connect but cannot reach the internet.</span>
+                <span data-lang="zh"><b>结论先行：</b>在 MEPro 龙芯 2K3000 设备上，用 Realtek RTL8852BE 网卡跑 LoongFire 的 Blue 无线接入点，能通，但需要同时处理三层问题——驱动层的电源管理缺陷、hostapd 的信道选择陷阱，以及防火墙对 Blue 区域的默认拦截。三者缺一，要么频繁断线，要么客户端连上却上不了网。</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-microchip"></i> 1. Hardware and System Background</h2>
+                <p>The device is the Beelink MEPro Loongson edition, with a Loongson 2K3000 CPU (8-core LA364) and dual 2.5G Ethernet ports. LoongFire is a community build of IPFire for the Loongson platform — it is not an official Loongson-adapted system.</p>
+
+                <!-- Device image -->
+                <div class="diagram-wrap" style="text-align:center;">
+                    <img src="../images/devices/beelink-mepro-2k3000.webp"
+                         alt="Beelink MEPro Loongson 2K3000 device"
+                         loading="lazy"
+                         style="max-width:100%; height:auto; border-radius:8px;"
+                         onerror="this.style.display='none';">
+                    <p style="margin:.5rem 0 0; font-size:.8rem; color:#8a7c67;">
+                        Beelink MEPro · Loongson 2K3000 · RTL8852BE
+                    </p>
+                </div>
+
+                <p>The wireless card is a Realtek RTL8852BE, driven by the in-kernel <code>rtw89_8852be</code>. LoongFire's Blue zone (wireless/guest network) requires its own subnet and is isolated from Green by default.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wifi"></i> 2. Step One: Configure Wireless Parameters to RTL8852BE's "Temperament"</h2>
+                <p>RTL8852BE has known AP-mode defects under Linux. You cannot configure for "best performance" — you configure for "stable".</p>
+                <table>
+                    <thead>
+                        <tr><th>Parameter</th><th>Value</th><th>Reason</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Band</td><td>2.4 GHz</td><td>On 5 GHz, clients in some environments simply cannot see the signal</td></tr>
+                        <tr><td>Channel</td><td>Manually set 1, 6 or 11</td><td>Auto channel selection may land on a DFS channel, causing hostapd to fail to start</td></tr>
+                        <tr><td>Mode</td><td>802.11n (HT20)</td><td>Reduces the probability of driver anomalies</td></tr>
+                        <tr><td>Country code</td><td>Actual country (e.g. CN)</td><td>Setting it to 00 disables 5 GHz</td></tr>
+                        <tr><td>Encryption</td><td>WPA2 (or WPA2+WPA3)</td><td>WPA3 compatibility is poor</td></tr>
+                    </tbody>
+                </table>
+                <p>The IPFire documentation that LoongFire inherits also recommends the three non-overlapping 2.4 GHz channels: 1, 6, 11. One user on IPFire with an Intel card had auto channel selection pick 5 GHz channel 52 (a DFS channel); hostapd started and then stopped automatically after 10 seconds. RTL8852BE has the same DFS-related problem: the OpenWrt forum reports that on channels requiring radar detection, this chip logs <code>DFS start_dfs_cac() failed</code> and the AP is disabled outright.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plug"></i> 3. Step Two: Disable Power Management, or the Kernel Log Floods</h2>
+                <p>The <code>timed out to flush queues</code> you see is not a configuration error — it is a TX queue flush timeout defect in the rtw89 driver/firmware layer.</p>
+                <p>Users on the Kernel Lore mailing list report exactly the same log, with the same firmware version 0.29.29.18: in AP mode, UDP loss reaches 7.9% at 10 Mbit/s and spikes to 34% at 20 Mbit/s. A Launchpad bug report also confirms <code>timed out to flush queues</code> recurring, and notes that every disconnect is locally generated (reason=4, inactivity), pointing at rtw89/firmware TX stalling rather than an AP-side problem.</p>
+                <p><b>Fix:</b> disable driver-level power management and PCIe ASPM via modprobe parameters, then cold-boot (full power-off restart, not a reboot):</p>
+<pre><code>cat &gt; /etc/modprobe.d/rtw89.conf &lt;&lt; 'EOF'
+options rtw89_core disable_ps_mode=y
+options rtw89_pci disable_aspm_l1=y
+options rtw89_pci disable_aspm_l1ss=y
+EOF</code></pre>
+                <p>A Launchpad discussion suggests using <code>echo 'options rtw89_pci disable_aspm_l1=1 disable_aspm_l1ss=1 disable_clkreq=1'</code> to disable PCIe power management. A Kernel Lore user also tried <code>iw wlan0 set power_save off</code>, but noted the problem seemed fixed in 6.17-rc3.</p>
+                <p><b>Note:</b> in AP mode, <code>iw dev blue0 set power_save off</code> returns <code>Operation not supported (-95)</code>. That is normal — AP mode does not support the operation, so you must go the module-parameter route.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-alt"></i> 4. Step Three: Let Blue Clients Reach LoongFire's DNS</h2>
+                <p>This is the most easily overlooked step. Wireless clients connect to the AP but cannot open web pages, and the kernel log is full of:</p>
+<pre><code>DROP_Wirelessinput IN=blue0 ... SRC=172.16.8.8 DST=172.16.8.1 ... PROTO=UDP DPT=53</code></pre>
+                <p><b>Cause:</b> LoongFire (like IPFire) treats the Blue zone as low-trust by default, and the firewall policy blocks Blue clients from reaching the device itself (including the DNS service). IPFire community discussions about <code>DROP_Wirelessinput</code> confirm this — Blue-zone traffic is dropped by default by the iptables <code>WIRELESSINPUT</code> chain.</p>
+                <p><b>Fix:</b> in the LoongFire Web UI, go to <b>Firewall &gt; Blue Access</b> and add the wireless client's MAC address to the allow list. Alternatively, in "Wireless Configuration", use the Blue subnet (e.g. <code>172.16.8.0/24</code>) instead of a single MAC to allow the whole Blue segment.</p>
+                <p>After this step, the <code>DROP_Wirelessinput</code> log should disappear and client DNS resolution should return to normal.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-check-circle"></i> 5. Verification Checklist</h2>
+                <p>After configuration, confirm in this order:</p>
+                <ol>
+                    <li><b>Confirm the wireless interface is in AP mode</b>
+<pre><code>iw dev</code></pre>
+                        You should see output like:
+<pre><code>Interface blue0
+    type AP
+    ssid 2k3000-mepro
+    channel 1 (2412 MHz), width: 20 MHz</code></pre>
+                    </li>
+                    <li><b>Confirm the module parameters took effect</b>
+<pre><code>cat /sys/module/rtw89_core/parameters/disable_ps_mode</code></pre>
+                        It should output <code>Y</code>.
+                    </li>
+                    <li><b>Confirm the firewall no longer drops Blue's DNS</b>
+<pre><code>tail -f /var/log/messages | grep blue0</code></pre>
+                        When a client makes a DNS request, no <code>DROP_Wirelessinput</code> entries should appear.
+                    </li>
+                    <li><b>Confirm the client can reach the internet</b>
+                        After the iPhone connects to the SSID, it should resolve domain names and load web pages normally.
+                    </li>
+                </ol>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-exclamation-triangle"></i> 6. Realistic Expectations</h2>
+                <p>Even after all three steps, RTL8852BE's stability in AP mode is still limited. Kernel Lore's test data shows the loss happens at the driver/firmware TX queue layer, and no counter (<code>tx_dropped</code>, <code>UdpSndbufErrors</code>, <code>IpOutDiscards</code>, TXQ drops) explains these losses. That means parameter tuning can only mitigate, not cure.</p>
+                <p>If you need high wireless stability, the long-term solution is a card with better Linux AP-mode support (such as the MediaTek MT7915 series), or an external independent AP on the Blue port. RTL8852BE is viable as a "get it running" solution, but do not expect it to carry high-load, long-term-stable wireless access.</p>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-microchip"></i> 一、硬件与系统背景</h2>
+                <p>设备是零刻 MEPro 龙芯版，CPU 为龙芯 2K3000（8 核 LA364），双 2.5G 网口。LoongFire 是社区在龙芯平台上基于 IPFire 自行构建的版本，并非龙芯官方适配系统。</p>
+
+                <!-- 设备图片 -->
+                <div class="diagram-wrap" style="text-align:center;">
+                    <img src="../images/devices/beelink-mepro-2k3000.webp"
+                         alt="零刻 MEPro 龙芯 2K3000 设备"
+                         loading="lazy"
+                         style="max-width:100%; height:auto; border-radius:8px;"
+                         onerror="this.style.display='none';">
+                    <p style="margin:.5rem 0 0; font-size:.8rem; color:#8a7c67;">
+                        零刻 MEPro · 龙芯 2K3000 · RTL8852BE
+                    </p>
+                </div>
+
+                <p>无线网卡是 Realtek RTL8852BE，驱动为内核自带的 <code>rtw89_8852be</code>。LoongFire 的 Blue 区域（无线/访客网络）要求使用独立子网，且默认与 Green 隔离。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wifi"></i> 二、第一步：按 RTL8852BE 的"脾气"配置无线参数</h2>
+                <p>RTL8852BE 在 Linux 下的 AP 模式有已知缺陷，不能按"最优性能"来配，要按"能稳住"来配。</p>
+                <table>
+                    <thead>
+                        <tr><th>参数</th><th>取值</th><th>原因</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>频段</td><td>2.4 GHz</td><td>5 GHz 在部分环境下客户端根本搜不到信号</td></tr>
+                        <tr><td>信道</td><td>手动指定 1、6 或 11</td><td>自动选信道可能落到 DFS 信道，导致 hostapd 启动失败</td></tr>
+                        <tr><td>模式</td><td>802.11n（HT20）</td><td>降低驱动异常概率</td></tr>
+                        <tr><td>国家码</td><td>实际国家（如 CN）</td><td>设为 00 会禁用 5 GHz</td></tr>
+                        <tr><td>加密</td><td>WPA2（或 WPA2+WPA3）</td><td>WPA3 兼容性较差</td></tr>
+                    </tbody>
+                </table>
+                <p>LoongFire 继承的 IPFire 文档也建议 2.4 GHz 使用 1、6、11 这三个不重叠信道。有用户在 IPFire 上用 Intel 网卡时，自动信道选了 5 GHz 的 52（DFS 信道），hostapd 启动后 10 秒就自动停止。RTL8852BE 同样存在 DFS 相关问题：OpenWrt 论坛报告该芯片在需要雷达检测的信道上会报 <code>DFS start_dfs_cac() failed</code>，AP 直接被禁用。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plug"></i> 三、第二步：关掉电源管理，否则内核日志刷屏</h2>
+                <p>你看到的 <code>timed out to flush queues</code> 不是配置错误，是 rtw89 驱动/固件层的 TX 队列刷新超时缺陷。</p>
+                <p>Kernel Lore 邮件列表中有用户报告完全相同的日志，固件版本同为 0.29.29.18，在 AP 模式下 UDP 丢包率在 10 Mbit/s 时达 7.9%，20 Mbit/s 时飙到 34%。另一份 Launchpad Bug 报告也确认了 <code>timed out to flush queues</code> 反复出现，并指出每次断线都是本地生成的（reason=4, inactivity），指向 rtw89/固件的 TX 停滞，而非 AP 侧问题。</p>
+                <p><b>处理方式：</b>通过 modprobe 参数禁用驱动层电源管理和 PCIe ASPM，然后冷启动（完全断电重启，不是 reboot）：</p>
+<pre><code>cat &gt; /etc/modprobe.d/rtw89.conf &lt;&lt; 'EOF'
+options rtw89_core disable_ps_mode=y
+options rtw89_pci disable_aspm_l1=y
+options rtw89_pci disable_aspm_l1ss=y
+EOF</code></pre>
+                <p>Launchpad 讨论中有人建议用 <code>echo 'options rtw89_pci disable_aspm_l1=1 disable_aspm_l1ss=1 disable_clkreq=1'</code> 来禁用 PCIe 电源管理。Kernel Lore 中也有用户尝试 <code>iw wlan0 set power_save off</code>，但该用户同时表示问题在 6.17-rc3 中似乎已修复。</p>
+                <p><b>注意：</b>在 AP 模式下，<code>iw dev blue0 set power_save off</code> 会返回 <code>Operation not supported (-95)</code>。这是正常的——AP 模式不支持该操作，必须走模块参数路线。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-alt"></i> 四、第三步：让 Blue 客户端能访问 LoongFire 的 DNS</h2>
+                <p>这是最容易被忽略的一步。无线客户端连上 AP 了，但打不开网页，内核日志里全是：</p>
+<pre><code>DROP_Wirelessinput IN=blue0 ... SRC=172.16.8.8 DST=172.16.8.1 ... PROTO=UDP DPT=53</code></pre>
+                <p><b>原因：</b>LoongFire（同 IPFire）的 Blue 区域默认是低信任区，防火墙策略会拦截 Blue 客户端对设备自身（包括 DNS 服务）的访问。IPFire 社区中关于 <code>DROP_Wirelessinput</code> 的讨论也证实了这一点——Blue 区域的流量默认被 iptables 的 <code>WIRELESSINPUT</code> 链丢弃。</p>
+                <p><b>解决方式：</b>在 LoongFire Web UI 中进入 <b>Firewall &gt; Blue Access</b>，将无线客户端的 MAC 地址加入允许列表。或者，在"Wireless Configuration"中用 Blue 子网（如 <code>172.16.8.0/24</code>）替代单个 MAC，允许整个 Blue 网段访问。</p>
+                <p>这一步做完后，<code>DROP_Wirelessinput</code> 日志应该消失，客户端 DNS 解析恢复正常。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-check-circle"></i> 五、验证清单</h2>
+                <p>配置完成后，按以下顺序确认：</p>
+                <ol>
+                    <li><b>确认无线接口在 AP 模式</b>
+<pre><code>iw dev</code></pre>
+                        应看到类似输出：
+<pre><code>Interface blue0
+    type AP
+    ssid 2k3000-mepro
+    channel 1 (2412 MHz), width: 20 MHz</code></pre>
+                    </li>
+                    <li><b>确认模块参数生效</b>
+<pre><code>cat /sys/module/rtw89_core/parameters/disable_ps_mode</code></pre>
+                        应输出 <code>Y</code>。
+                    </li>
+                    <li><b>确认防火墙不再丢弃 Blue 的 DNS</b>
+<pre><code>tail -f /var/log/messages | grep blue0</code></pre>
+                        客户端发起 DNS 请求时，不应再出现 <code>DROP_Wirelessinput</code> 条目。
+                    </li>
+                    <li><b>确认客户端能上网</b>
+                        iPhone 连接 SSID 后，能正常解析域名并访问网页。
+                    </li>
+                </ol>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-exclamation-triangle"></i> 六、现实预期</h2>
+                <p>即使上述三步全部做完，RTL8852BE 在 AP 模式下的稳定性仍然有限。Kernel Lore 的测试数据表明，丢包发生在驱动/固件的 TX 队列层面，没有任何计数器（<code>tx_dropped</code>、<code>UdpSndbufErrors</code>、<code>IpOutDiscards</code>、TXQ drops）能解释这些丢失。这意味着参数调优只能缓解，不能根治。</p>
+                <p>如果对无线稳定性有较高要求，长期方案是换用 Linux AP 模式支持更好的网卡（如 MediaTek MT7915 系列），或者在 Blue 口外接一个独立 AP。RTL8852BE 作为"能跑起来"的方案是可行的，但不要指望它承担高负载、长时间稳定的无线接入任务。</p>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
