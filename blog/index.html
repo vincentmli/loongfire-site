@@ -115,6 +115,31 @@
 
             <li class="post-card">
                 <h2>
+                    <a href="2026-12-16-fmodret-untag-unsafe-targets.html?lang=en" data-lang="en">Untagging the Dangerous Half</a>
+                    <a href="2026-12-16-fmodret-untag-unsafe-targets.html?lang=zh" data-lang="zh">把危险的那一半摘掉标签</a>
+                </h2>
+                <p class="post-meta">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span data-lang="en">2026-12-16 · LoongFire Team</span>
+                    <span data-lang="zh">2026-12-16 · LoongFire 团队</span>
+                </p>
+                <p class="post-excerpt" data-lang="en">
+                    The follow-up to Alexei Starovoitov's fmod_ret scan series. When the authors actually skipped tagged functions one at a time, 42 crashed the kernel and 29 hung it. This 22-patch series answers by inspecting the callers, not just the function, and stripping the tag wherever a skip would be dangerous — at the cost of about 25% of the attachable functions.
+                </p>
+                <p class="post-excerpt" data-lang="zh">
+                    Alexei Starovoitov 的 fmod_ret 扫描补丁集的后续。当作者真的逐个跳过被打标签的函数时，42 次把内核搞崩、29 次把它卡死。这组 22 个补丁的回应是去看调用者，而不只是看函数本身，并在跳过会危险的地方把标签摘掉——代价是大约 25% 可挂载的函数。
+                </p>
+                <div class="post-tags">
+                    <span class="post-tag">eBPF</span>
+                    <span class="post-tag">kernel</span>
+                    <span class="post-tag">fmod_ret</span>
+                    <span class="post-tag">security</span>
+                    <span class="post-tag">upstream</span>
+                </div>
+            </li>
+
+            <li class="post-card">
+                <h2>
                     <a href="2026-12-14-loongfire-ap-rtl8852be-2k3000.html?lang=en" data-lang="en">Making LoongFire's Wireless AP Work on Beelink MEPro Loongson 2K3000: RTL8852BE Pitfalls and Fixes</a>
                     <a href="2026-12-14-loongfire-ap-rtl8852be-2k3000.html?lang=zh" data-lang="zh">在零刻 MEPro 龙芯 2K3000 上让 LoongFire 无线接入点工作：RTL8852BE 的踩坑与修复记录</a>
                 </h2>

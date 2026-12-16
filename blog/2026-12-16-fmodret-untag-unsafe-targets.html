@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Untagging the Dangerous Half · LoongFire Blog</title>
+    <meta name="description" content="A plain-English read of Alexei Starovoitov's fmod_ret untagging series: the kernel's new rules for which functions a BPF program may skip, how 42 crashes and 29 hangs became the design spec, and why heuristic rules are the point.">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .story-card table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: .88rem; }
+        .story-card th, .story-card td { border: 1px solid #e6dcc8; padding: .5rem .7rem; text-align: left; color: #3a3126; vertical-align: top; }
+        .story-card th { background: #f3ece0; color: #1f2f34; font-weight: 600; }
+        .story-card tbody tr:nth-child(even) td { background: #fffaf0; }
+        .story-card td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        figure.diagram { margin: 1.3rem 0 .4rem; padding: 1rem .9rem .7rem; background: #fffaf0; border: 1px solid #e6dcc8; border-radius: 10px; }
+        figure.diagram svg { display: block; width: 100%; height: auto; }
+        figure.diagram figcaption { font-size: .78rem; color: #8a7c67; text-align: center; margin-top: .7rem; line-height: 1.5; }
+        pre.code { background: #2c2c2a; color: #f0e4cc; padding: 1rem 1.2rem; border-radius: 8px; overflow-x: auto; font-size: .8rem; line-height: 1.65; margin: 1rem 0; }
+        pre.code code { background: none; color: inherit; padding: 0; font-size: inherit; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">Untagging the Dangerous Half</h1>
+            <h1 data-lang="zh">把危险的那一半摘掉标签</h1>
+            <p class="subtitle" data-lang="en">Alexei Starovoitov's follow-up to the fmod_ret scan series: 42 crashes and 29 hangs were the design spec, and 22 patches of heuristics are the answer.</p>
+            <p class="subtitle" data-lang="zh">Alexei Starovoitov 的 fmod_ret 扫描后续补丁集：42 次崩溃和 29 次卡死就是设计输入，22 个补丁的启发式规则就是答案。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-16</span><span data-lang="zh">2026-12-16</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-code-branch"></i>
+                <span data-lang="en">upstream BPF</span><span data-lang="zh">上游 BPF</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">eBPF</span>
+                <span class="story-tag">kernel</span>
+                <span class="story-tag">fmod_ret</span>
+                <span class="story-tag">security</span>
+                <span class="story-tag">upstream</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> The short version</h2>
+                <p>Three weeks ago we wrote about the series that taught the kernel build to find every function that can return an error, and let a privileged BPF program make any of them fail on demand. That series took the attachable set from about 1,290 to 12,096 and argued, in the cover letter, that the kernel survives it.</p>
+                <p>This is the second half of that argument — and it concedes something the first half did not: <b>the kernel does not survive it.</b></p>
+                <p>When the authors actually tried skipping each tagged function one at a time, <b>42 skips crashed the kernel and 29 hung it.</b> This series is the response: 22 patches that inspect not just the function being skipped, but the callers that would have to cope with the error, and strip the tag (or just the errno) wherever a skip would be dangerous.</p>
+                <div class="callout callout-success">
+                    <b>Why we care at LoongFire:</b> the previous post ended with "the measured cost is about half a percent of functions being turnable into a crash." This series is the kernel community saying: we heard that, and here is the mechanism that brings the number down — not by banning the feature, but by teaching the build to reason about who calls whom.
+                </div>
+                <p>The result: about <b>25% of the tags</b> are removed. The cost is a set of explicitly heuristic rules that sometimes untag a function that would have been safe.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-rotate-left"></i> What changed since the last post</h2>
+                <p>Recap of the mechanism, because everything here builds on it:</p>
+                <ul>
+                    <li><b>fmod_ret</b> lets a BPF program run before a kernel function and return 0 (call it normally) or an errno (skip it entirely, hand the caller that errno).</li>
+                    <li><b>resolve_btfids</b>, at link time, decodes the machine code and finds the constants that can reach the return register. It writes them onto the function as a BTF tag.</li>
+                    <li><b>The verifier</b> only lets a program return 0 or an errno that is in the function's tag. No tag, no attach.</li>
+                    <li>The <b>exception rule</b> from the previous series: if every path to <code>return -E</code> calls a <code>void</code> function taking a pointer derived from an argument, then <code>-E</code> is not taggable — because the cleanup would have run on a real failure but not on a skip.</li>
+                </ul>
+                <p>The previous series argued that this exception rule was enough to make the feature safe. That argument is now retired.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flask"></i> The experiment that broke it</h2>
+                <p>The authors built a harness: one BPF program per tagged function, returning one errno at one call site, run against a realistic workload in a VM. The workload reached <b>4,325 of the tagged functions</b> — about 20% of them — and each was skipped once.</p>
+                <div class="callout callout-danger">
+                    <b>42 skips crashed the kernel. 29 hung it.</b>
+                    That is the number that killed the "the exception rule is enough" position. Over 70 of 4,325 tested functions — call it 1.7% — were catastrophic to skip.
+                </div>
+                <p>The crashes are the loud cases. The hangs are the interesting ones, because they show a different failure mode: a caller that <i>retries</i> on error. Skip the function once, the caller loops forever. The previous post's <code>do_dup2()</code> lock case is a relative of this — the caller can't tell a real failure from a skip.</p>
+                <p>Here is the canonical crash, from the cover letter:</p>
+<pre class="code"><code>cgroup_destroy_root()
+    WARN_ON(rebind_subsystems());   &lt;- a program skips it with -EBUSY
+    cgroup_free_root();             &lt;- frees a root that is still in use</code></pre>
+                <p><code>rebind_subsystems()</code> returns an errno; the caller checks it, but only to <i>WARN</i>. WARN does not stop anything. The code continues to <code>cgroup_free_root()</code> and frees a root that the skipped call was supposed to have detached. The previous series's exception rule sees no <code>void</code> cleanup on the error path and lets the tag stand. It is wrong, and the harness proves it.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-sitemap"></i> The new idea: look at the callers</h2>
+                <p>Every previous rule looked only at <code>f()</code>. The insight here is that the question "is it safe to skip <code>f()</code>?" is really "do <code>f()</code>'s callers behave correctly when <code>f()</code> returns an error?" — and that is a property of the callers, not of <code>f()</code>.</p>
+                <p>So resolve_btfids now also decodes the <i>callers</i>, and for each direct call to a taggable function, follows the return value through the caller's control flow:</p>
+                <ul>
+                    <li>Does a path check the result for failure? → keep the tag.</li>
+                    <li>Does a path use or return the result? → keep the tag.</li>
+                    <li>Do all paths ignore the result? → <b>untag</b>: remove the tag, the program cannot attach.</li>
+                </ul>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 220" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+                        <title>How caller inspection decides a tag</title>
+                        <desc>A call to f() is followed through the caller's control flow. If any path checks, uses or returns the result, the tag stays. If all paths ignore it, the tag is removed.</desc>
+                        <defs>
+                            <marker id="ar4-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="82" width="150" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="115" y="102" font-size="12.5" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">call f()</text>
+                        <text x="115" y="121" font-size="10.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">err = f()</text>
+
+                        <rect x="230" y="82" width="170" height="56" rx="8" fill="#fff4e0" stroke="#d9a441" stroke-width="1"/>
+                        <text x="315" y="102" font-size="12.5" font-weight="600" fill="#7a5a1a" text-anchor="middle" dominant-baseline="central">follow err</text>
+                        <text x="315" y="121" font-size="10.5" fill="#8a6a2a" text-anchor="middle" dominant-baseline="central">through the caller's code</text>
+
+                        <rect x="450" y="22" width="200" height="56" rx="8" fill="#eef7ec" stroke="#3f8f4a" stroke-width="1"/>
+                        <text x="550" y="42" font-size="12.5" font-weight="600" fill="#2f6b38" text-anchor="middle" dominant-baseline="central">some path checks it</text>
+                        <text x="550" y="61" font-size="11.5" fill="#3f6b45" text-anchor="middle" dominant-baseline="central">keep the tag</text>
+
+                        <rect x="450" y="142" width="200" height="56" rx="8" fill="#fdecec" stroke="#c0392b" stroke-width="1"/>
+                        <text x="550" y="162" font-size="12.5" font-weight="600" fill="#9c2b1f" text-anchor="middle" dominant-baseline="central">all paths ignore it</text>
+                        <text x="550" y="181" font-size="11.5" fill="#a3453a" text-anchor="middle" dominant-baseline="central">untag: no attach</text>
+
+                        <path d="M192 110 L228 110" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar4-en)"/>
+                        <path d="M402 110 L448 52" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar4-en)"/>
+                        <path d="M402 110 L448 170" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar4-en)"/>
+                    </svg>
+                    <figcaption>The tag is now a property of the call graph, not just the function.</figcaption>
+                </figure>
+
+                <p>And there is a recursion: if <code>a()</code> ignores the result of <code>f()</code>, and <code>f()</code> just returns <code>g()</code>'s error, then <code>g()</code> gets untagged too. If nobody up the chain would have noticed the failure, the failure is not a useful injection point.</p>
+                <p>A test for one specific errno, like <code>if (f() == -EBUSY)</code>, is explicitly <i>not</i> enough to keep the tag — it misses every other errno the function can return, and the skip that hurts might be a different one.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-list-check"></i> The rules</h2>
+                <p>This is where the series earns its 22 patches. Each rule looks at <code>f()</code> and its callers and removes some errnos, or the whole tag. The cover letter gives the table; the patches give the exceptions.</p>
+
+                <table>
+                    <thead>
+                        <tr><th>If…</th><th>Then</th><th>Patch</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>a caller ignores the result of <code>f()</code></td><td>remove the tag</td><td>4, 10</td></tr>
+                        <tr><td>a caller <code>WARN()</code>s, <code>BUG()</code>s or retries</td><td>remove the tag</td><td>6, 10, 17</td></tr>
+                        <tr><td>a caller tests for a <i>status</i> errno</td><td>remove that errno</td><td>7</td></tr>
+                        <tr><td><code>f()</code> stores to <code>*arg</code>, then returns <code>-EFOO</code></td><td>remove <code>-EFOO</code></td><td>9</td></tr>
+                        <tr><td><code>f()</code> returns an unsigned type</td><td>remove the tag</td><td>11, 17</td></tr>
+                        <tr><td><code>f()</code> returns <code>-EINTR</code> or <code>-EEXIST</code></td><td>remove those errnos</td><td>12</td></tr>
+                        <tr><td><code>f()</code> is in the deny list (183 names)</td><td>remove the tag</td><td>13, 22</td></tr>
+                        <tr><td><code>f()</code> has a name like <code>foo_free()</code></td><td>remove the tag</td><td>16</td></tr>
+                        <tr><td><code>f()</code> returns a generic errno</td><td>keep only generic ones</td><td>18</td></tr>
+                        <tr><td><code>f()</code> has an fs transaction parameter</td><td>remove the tag</td><td>20</td></tr>
+                        <tr><td><code>f()</code> has a writeback parameter</td><td>remove the tag</td><td>20</td></tr>
+                    </tbody>
+                </table>
+
+                <p>Two of these deserve a closer look.</p>
+
+                <h3>The status-errno rule</h3>
+                <p>Some errnos report a <i>fact</i>, not a failure. <code>-ENOENT</code> means "no such file." <code>-EBUSY</code> means "it's in use." <code>-ENOSPC</code>, <code>-EBADMSG</code>, <code>-ESTALE</code>, <code>-EUCLEAN</code> are the rest of the family. The caller tests for the fact and continues — it doesn't treat the error as a failure of the operation, it treats it as information.</p>
+                <p>Inject a fake <code>-ENOENT</code> and the fact becomes false. The caller trusts it and takes the "no such file" path, but the file is right there. This is the "skip ≠ fail" hazard in a different costume: the function would have returned <code>-ENOENT</code> <i>because</i> the file is missing and something about the file's state would be different. A skip leaves the state alone and lies about it.</p>
+
+                <h3>The generic-errno rule</h3>
+                <p>If <code>f()</code> can return several errnos, and the tag contains a generic one (<code>-ENOMEM</code>, <code>-EACCES</code>, <code>-EFAULT</code>, <code>-EINVAL</code>), keep only the generic ones. The reasoning is that a generic error is what a caller is most prepared for, and what the harness showed is least likely to break assumptions. <code>-EPERM</code> is kept alongside them.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-halved"></i> The exceptions (again)</h2>
+                <p>The rules, applied naively, would untag nearly everything. So there are carve-outs — and the most interesting one is about <b>entry points</b>.</p>
+                <p>The caller-ignores-result rule has a nasty interaction with <b>indirect calls</b>. Consider the chain the cover letter gives:</p>
+<pre class="code"><code>do_coredump()          &lt;- ignores the result
+  kernel_sendmsg()
+    ...
+      udp_sendmsg()    &lt;- untagged, through INDIRECT_CALL()</code></pre>
+                <p><code>udp_sendmsg()</code> is reached through a function-pointer table (<code>udp_prot</code>), not a direct call. The scan follows direct calls; it doesn't see the indirect path as a caller. But it does see <code>do_coredump()</code> somewhere ignoring a result that leads, indirectly, to <code>udp_sendmsg()</code>. So the naive rule untags a socket handler — exactly the kind of function this feature exists for.</p>
+                <p>The fix: a table is a variable initialized with pointers to functions. Entry points — syscalls, ioctl handlers, socket option handlers, netlink handlers — are in tables. If <code>f()</code> appears in a table, then the caller-ignores-result rule stops at <code>f()</code>: a distant user in the kernel does not get to untag it. The scan can't tell an entry point from any other callback, so it treats <i>every</i> function in a table as an entry point.</p>
+                <p>The other carve-outs are quieter:</p>
+                <ul>
+                    <li><b>Subfunctions</b> (compiler-generated <code>.cold</code> and <code>.__part.N</code> symbols) are handled as part of their parent, not independently.</li>
+                    <li><b><code>.init.text</code></b> functions are skipped entirely — they're freed before a BPF program could attach, and they can't be callers either.</li>
+                    <li><b>Indirect call sites</b> are checked by a separate patch (10), because the direct-call analysis doesn't see them.</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-magnifying-glass-chart"></i> Before and after</h2>
+                <p>The cover letter's own numbers, x86-64 with clang:</p>
+
+                <table>
+                    <thead>
+                        <tr><th></th><th>Before</th><th>After</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Tagged functions</td><td class="num">21,613</td><td class="num">16,256</td></tr>
+                        <tr><td>resolve_btfids, 8 CPUs</td><td class="num">1.8 s</td><td class="num">1.3 s</td></tr>
+                        <tr><td>resolve_btfids, 1 CPU</td><td class="num">1.8 s</td><td class="num">2.7 s</td></tr>
+                        <tr><td>Max RSS</td><td class="num">145 MB</td><td class="num">180 MB</td></tr>
+                    </tbody>
+                </table>
+
+                <p>So roughly <b>25% of the tags go away</b> — about 5,400 functions that were previously attachable are now protected. That is the trade: fewer injection points, fewer ways to break the kernel by injecting at one.</p>
+                <p>The one-CPU column is the honest one. The scan now has to decode callers as well as targets, which is more work; the multi-threaded scan (patch 02) keeps the common case faster, but a single-CPU build pays 50% more time for the tool. (For a kernel build, 0.9 seconds either way.)</p>
+                <p>The patch breakdown also shows where the removals come from. Patch 04 alone — "untag functions whose result is ignored" — removes <b>2,691 tags</b> on this config. That is the single biggest rule, and it is the one the crash experiment most directly motivated.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-scale-balanced"></i> Why heuristics, and why that is the point</h2>
+                <p>The cover letter is unusually direct about what this is:</p>
+                <div class="callout">
+                    <b>The rules are heuristics.</b> They untag some functions that are safe to skip. Also, a tag does not prove that a skip is safe.
+                </div>
+                <p>Two separate admissions, and both matter:</p>
+                <ul>
+                    <li><b>False positives.</b> A function that would have been safe gets untagged because its caller happens to look like a caller that ignores results. You lose an injection point you could have used.</li>
+                    <li><b>False negatives.</b> A tag is not a proof. Three reasons are given: the scan does not see a caller in a different module; it does not see a bug in the caller's error path; and the VM test only reached about 20% of tagged functions. A tag that survives the rules might still be a skip that crashes.</li>
+                </ul>
+                <p>The architectural choice is to make the safety boundary a set of <i>documented, testable</i> rules over the call graph, rather than an allowlist that has to be maintained by hand. The previous post's reviewer critique — "a hardcoded deny list is the thing that rots" — is addressed by making the deny list the <i>last</i> resort (183 names, patch 13 and 22) rather than the mechanism. The mechanism is the call-graph analysis; the deny list is the residue that the analysis can't catch.</p>
+                <p>There is a maintainability argument here too: every rule is a patch with selftests (patches 14, 15, 19, 21), so the rule has a test that fails when someone changes it. The deny list is a file, <code>fmodret_deny.list</code>, not a C array.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-gears"></i> What the machinery looks like</h2>
+                <p>For the people who want to know what changed in the tree — the series is 22 patches, +1,949 / −214 lines, and it touches only <code>tools/bpf/resolve_btfids/</code> and the selftests:</p>
+                <ul>
+                    <li><b>New files</b> in the tool: <code>fmodret_calls.c</code> (the call-site collection and pruning), <code>text_retval.c</code> (following a return value through the caller), <code>fmodret_deny.list</code> (the 183 names).</li>
+                    <li><b>Instruction decoder</b> grew compares and conditions (patch 03): "this branch is taken if the value is negative," "this branch is taken if it equals this." Without that, the tool can't follow an errno through <code>if (err)</code> and <code>IS_ERR()</code>.</li>
+                    <li><b>Threading</b> (patch 02): vmlinux gets one thread per available CPU, up to 8; a module gets one. Each thread has its own LLVM disassembler, because the disassembler has state.</li>
+                    <li><b>Branch resolution</b> was moved earlier so the call-site analysis can run before the per-function data flow (patch 04).</li>
+                    <li><b>Function-pointer tables</b> (patch 05) needed the image reader to handle data sections, not just code — the <code>SHF_ALLOC</code> change in <code>image.c</code>.</li>
+                    <li><b>Traps</b> (patch 06): <code>WARN()</code> and <code>BUG()</code> are recognized by their thunk symbol (<code>__SCT__WARN_trap</code> on x86) or by the instruction being LLVM's "trap" (<code>ud2</code>, <code>brk</code>).</li>
+                </ul>
+                <p>If you read the previous post and wondered "but how does it know the caller checks the result?" — <code>text_retval.c</code> is the answer. It walks the caller's control flow from the call site, tracking which registers hold the return value and what the last compare told you about it. It handles the <code>clang</code> idiom <code>err &lt; 0 ? err : 0</code> becoming <code>err &amp; (err &gt;&gt; 31)</code>, and it distinguishes "tested for one specific errno" (does not count) from "tested for failure in general" (counts).</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-comments"></i> What a reviewer will push on</h2>
+                <h3>It is still heuristics, and the user can still crash the kernel</h3>
+                <p>The series reduces the damage rate but does not claim to eliminate it. A tag that survives all the rules is still not a proof of safety. The three acknowledged blind spots are: callers in other modules, bugs in error paths, and the 80% of tagged functions the VM test never reached. Any one of those could hide a remaining crash.</p>
+
+                <h3>The untagging is conservative in the wrong direction</h3>
+                <p>The rules untag functions that are safe to skip. That's a loss of coverage, not a safety problem — but it's a coverage problem for the feature's stated purpose. The previous post's motivation was "the allowlist covers 1% of real fixes; this raises it." Removing 25% of the tags walks back part of that gain. The trade is explicit: 16,256 tags instead of 21,613, in exchange for a much lower crash rate.</p>
+
+                <h3>Config and compiler dependence</h3>
+                <p>"The tags depend on the config and on the compiler." A program that loaded yesterday because a function had a tag may fail to load today because a caller got inlined differently, or a config option changed. For a virtual-patch workflow — the use case from the previous post — that means the BPF program's attachability is a property of the kernel build, not of the program. This was already true of the original series; it is more true now.</p>
+
+                <h3>The experiment is not in the series</h3>
+                <p>The 42-crash / 29-hang experiment is described in the cover letter but its harness is not part of the patch set. The selftests (patches 14, 15, 19, 21) test the rules, not the crash rate. A reviewer could reasonably ask for the harness to be included, so the "25% fewer tags buys us X fewer crashes" claim can be re-measured.</p>
+
+                <h3>Scope still doesn't include untrusted arguments</h3>
+                <p>As in the previous series, the patches that treat the intercepted function's arguments as untrusted pointers are out. So this set narrows the <i>set</i> of functions, not the <i>behavior</i> of the programs that attach to them.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> What it actually is</h2>
+                <p>The previous series asked "can BPF make any kernel function fail?" and answered "yes, with a tag per function." This series asks the follow-up question the experiment forced: "is it safe to skip <i>this</i> function?" and answers "it depends on who calls it — so the build now looks at who calls it."</p>
+                <p>It is not a tightening of the tag format, and it is not a new verifier check. It is a set of static-analysis rules over the call graph, run at link time, that decide which tags survive. The boundary between "injectable" and "not" is now the call graph, not the function.</p>
+                <p>The measured price: about 25% of the tags are removed, so about 25% of the previously-attachable functions are no longer attachable. In exchange, the class of skips that crashed or hung the kernel in testing — ignored results, WARN/BUG/retry, status errnos, side effects — is largely removed from the tag set.</p>
+                <div class="callout callout-info">
+                    <b>For LoongArch specifically:</b> the architectural surface of this series is small. The new analysis is machine-code-agnostic; it runs on the decoded instruction stream, so LoongArch would inherit it once the opcode table and LLVM MC support exist. The x86-only piece is the <code>__SCT__WARN_trap</code> symbol for recognizing WARN, and the trap detection (<code>ud2</code> vs <code>brk</code>) — each architecture would supply its own. The 183-name deny list is architecture-neutral as written, which is both a feature and a hazard: it was built from x86-64 crash data and may not match what LoongArch needs.
+                </div>
+                <p><b>Sources:</b> the series at <a href="https://lore.kernel.org/bpf/CAEXv5_hC9XTo-yA+EzHK0s4iq0mAsJERZu_fHOZG1=+9AxQ+8Q@mail.gmail.com/T/#m8ec0881722d7351c969c52974627e590dbddba49" target="_blank" rel="noopener">lore.kernel.org</a>; our previous post on the scan series is <a href="./2026-11-27-bpf-fmodret-scan.html?lang=en">here</a>. All numbers above are the author's own measurements, not independently verified.</p>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 简要版</h2>
+                <p>三周前我们写了那组补丁：让内核构建过程自己发现所有"会返回错误码"的函数，并允许一个特权 BPF 程序让其中任意一个按需失败。那组补丁把可挂载的函数集合从大约 1,290 个提升到 12,096 个，并在 cover letter 里论证内核承受得住。</p>
+                <p>这是那个论证的后半部分——而它承认了前半部分没有承认的事情：<b>内核承受不住。</b></p>
+                <p>当作者真的逐个跳过被打上标签的函数时，<b>42 次跳过把内核搞崩，29 次把它卡死。</b>这组补丁就是回应：22 个补丁，不再只看被跳过的那个函数，而是看那些必须应对这个错误的调用者，凡是在跳过会危险的地方，把标签（或只是那个错误码）摘掉。</p>
+                <div class="callout callout-success">
+                    <b>为什么 LoongFire 关心这个：</b>上一篇结尾说"实测代价是大约 0.5% 的函数可以被变成一次崩溃"。这组补丁就是内核社区在说：我们听到了，这就是把数字降下来的机制——不是禁掉这个特性，而是教会构建过程去推理谁调用了谁。
+                </div>
+                <p>结果是：大约 <b>25% 的标签</b>被摘掉。代价是一组明确的启发式规则，它们有时会把本来安全的函数也摘掉。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-rotate-left"></i> 上一篇之后变了什么</h2>
+                <p>先把机制回顾一遍，因为这里的一切都建立在它之上：</p>
+                <ul>
+                    <li><b>fmod_ret</b> 允许 BPF 程序在内核函数之前运行，返回 0（照常调用）或返回一个错误码（完全跳过，把这个错误码交给调用者）。</li>
+                    <li><b>resolve_btfids</b> 在链接期解码机器码，找出能到达返回值寄存器的常量，把它们写成函数上的一个 BTF 标签。</li>
+                    <li><b>校验器</b>只允许程序返回 0 或标签里的某个错误码。没有标签，就挂不上去。</li>
+                    <li>上一组的<b>例外规则</b>：如果通往 <code>return -E</code> 的每条路径都调用了一个收"由参数派生出的指针"的 <code>void</code> 函数，那么 <code>-E</code> 不可打标签——因为真失败时清理已经做了，跳过时没有。</li>
+                </ul>
+                <p>上一组补丁主张这条例外规则足以让这个特性安全。这个主张现在被撤回了。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flask"></i> 把它打破的那个实验</h2>
+                <p>作者搭了一套测试台：每个被打上标签的函数配一个 BPF 程序，在恰好一个调用点返回恰好一个错误码，在虚拟机里对着一个真实工作负载跑。这个负载触达了<b>4,325 个带标签的函数</b>——大约 20%——每个跳过一次。</p>
+                <div class="callout callout-danger">
+                    <b>42 次跳过把内核搞崩。29 次把它卡死。</b>
+                    这就是杀死"例外规则已经够了"这个立场的那组数字。4,325 个被测函数里有 70 多个——算 1.7%——跳过就是灾难性的。
+                </div>
+                <p>崩溃是响亮的那一类。卡死才有意思，因为它展示了另一种失效模式：一个在出错时<i>重试</i>的调用者。跳过这个函数一次，调用者就永远循环下去。上一篇里 <code>do_dup2()</code> 的锁案例是它的亲戚——调用者分不清真失败和跳过。</p>
+                <p>下面是从 cover letter 里拿来的典型崩溃：</p>
+<pre class="code"><code>cgroup_destroy_root()
+    WARN_ON(rebind_subsystems());   &lt;- 程序用 -EBUSY 跳过它
+    cgroup_free_root();             &lt;- 释放一个还在用的 root</code></pre>
+                <p><code>rebind_subsystems()</code> 返回一个错误码；调用者检查了它，但只是为了 <i>WARN</i>。WARN 不阻止任何事情。代码继续走到 <code>cgroup_free_root()</code>，释放了一个本该由那次被跳过的调用分离掉的 root。上一组的例外规则在错误路径上没看到 <code>void</code> 清理，于是保留了标签。它错了，而测试台证明了这一点。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-sitemap"></i> 新想法：去看调用者</h2>
+                <p>之前每一条规则都只看 <code>f()</code>。这里的洞见是："跳过 <code>f()</code> 安全吗？"这个问题真正问的是"<code>f()</code> 的调用者在 <code>f()</code> 返回错误时行为正确吗？"——而这是调用者的属性，不是 <code>f()</code> 的属性。</p>
+                <p>所以 resolve_btfids 现在也会解码<i>调用者</i>，对每一次到可打标签函数的直接调用，把返回值沿调用者的控制流跟下去：</p>
+                <ul>
+                    <li>有路径把结果当失败检查了吗？→ 保留标签。</li>
+                    <li>有路径使用或返回这个结果吗？→ 保留标签。</li>
+                    <li>所有路径都忽略这个结果吗？→ <b>摘标签</b>：删掉标签，程序挂不上去。</li>
+                </ul>
+
+                <figure class="diagram">
+                    <svg viewBox="0 0 680 220" role="img" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+                        <title>调用者检查如何决定一个标签</title>
+                        <desc>一次对 f() 的调用沿调用者的控制流被跟踪。如果有任何路径检查、使用或返回结果，标签保留。如果所有路径都忽略它，标签被摘掉。</desc>
+                        <defs>
+                            <marker id="ar4-zh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </marker>
+                        </defs>
+                        <rect x="40" y="82" width="150" height="56" rx="8" fill="#fffdf7" stroke="#b4a992" stroke-width="1"/>
+                        <text x="115" y="102" font-size="12.5" font-weight="600" fill="#1f2f34" text-anchor="middle" dominant-baseline="central">调用 f()</text>
+                        <text x="115" y="121" font-size="10.5" fill="#6b5f4e" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, Menlo, monospace">err = f()</text>
+
+                        <rect x="230" y="82" width="170" height="56" rx="8" fill="#fff4e0" stroke="#d9a441" stroke-width="1"/>
+                        <text x="315" y="102" font-size="12.5" font-weight="600" fill="#7a5a1a" text-anchor="middle" dominant-baseline="central">跟踪 err</text>
+                        <text x="315" y="121" font-size="10.5" fill="#8a6a2a" text-anchor="middle" dominant-baseline="central">沿调用者的代码</text>
+
+                        <rect x="450" y="22" width="200" height="56" rx="8" fill="#eef7ec" stroke="#3f8f4a" stroke-width="1"/>
+                        <text x="550" y="42" font-size="12.5" font-weight="600" fill="#2f6b38" text-anchor="middle" dominant-baseline="central">有路径检查它</text>
+                        <text x="550" y="61" font-size="11.5" fill="#3f6b45" text-anchor="middle" dominant-baseline="central">保留标签</text>
+
+                        <rect x="450" y="142" width="200" height="56" rx="8" fill="#fdecec" stroke="#c0392b" stroke-width="1"/>
+                        <text x="550" y="162" font-size="12.5" font-weight="600" fill="#9c2b1f" text-anchor="middle" dominant-baseline="central">所有路径都忽略它</text>
+                        <text x="550" y="181" font-size="11.5" fill="#a3453a" text-anchor="middle" dominant-baseline="central">摘标签：不可挂载</text>
+
+                        <path d="M192 110 L228 110" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar4-zh)"/>
+                        <path d="M402 110 L448 52" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar4-zh)"/>
+                        <path d="M402 110 L448 170" fill="none" stroke="#888780" stroke-width="1.2" marker-end="url(#ar4-zh)"/>
+                    </svg>
+                    <figcaption>标签现在是调用图的属性，不只是函数的属性。</figcaption>
+                </figure>
+
+                <p>而且还有递归：如果 <code>a()</code> 忽略了 <code>f()</code> 的结果，而 <code>f()</code> 只是把 <code>g()</code> 的错误返回出去，那么 <code>g()</code> 也一起被摘标签。如果链条上没人会注意到这次失败，那这个失败就不是一个有用的注入点。</p>
+                <p>对某一个具体错误码的测试，比如 <code>if (f() == -EBUSY)</code>，明确<i>不算</i>保留标签——它漏掉了函数能返回的所有其他错误码，而真正伤人的那次跳过可能是另一个。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-list-check"></i> 规则</h2>
+                <p>这就是这组补丁值得 22 个补丁的地方。每条规则都看 <code>f()</code> 和它的调用者，删掉一些错误码，或者整个标签。cover letter 给了表格；补丁给了例外。</p>
+
+                <table>
+                    <thead>
+                        <tr><th>如果……</th><th>那么</th><th>补丁</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>调用者忽略 <code>f()</code> 的结果</td><td>删掉标签</td><td>4, 10</td></tr>
+                        <tr><td>调用者 <code>WARN()</code>、<code>BUG()</code> 或重试</td><td>删掉标签</td><td>6, 10, 17</td></tr>
+                        <tr><td>调用者测试一个<i>状态</i>错误码</td><td>删掉那个错误码</td><td>7</td></tr>
+                        <tr><td><code>f()</code> 写 <code>*arg</code>，然后返回 <code>-EFOO</code></td><td>删掉 <code>-EFOO</code></td><td>9</td></tr>
+                        <tr><td><code>f()</code> 返回无符号类型</td><td>删掉标签</td><td>11, 17</td></tr>
+                        <tr><td><code>f()</code> 返回 <code>-EINTR</code> 或 <code>-EEXIST</code></td><td>删掉这些错误码</td><td>12</td></tr>
+                        <tr><td><code>f()</code> 在黑名单里（183 个名字）</td><td>删掉标签</td><td>13, 22</td></tr>
+                        <tr><td><code>f()</code> 名字像 <code>foo_free()</code></td><td>删掉标签</td><td>16</td></tr>
+                        <tr><td><code>f()</code> 返回通用错误码</td><td>只保留通用错误码</td><td>18</td></tr>
+                        <tr><td><code>f()</code> 有 fs 事务参数</td><td>删掉标签</td><td>20</td></tr>
+                        <tr><td><code>f()</code> 有 writeback 参数</td><td>删掉标签</td><td>20</td></tr>
+                    </tbody>
+                </table>
+
+                <p>其中有两条值得细看。</p>
+
+                <h3>状态错误码规则</h3>
+                <p>有些错误码报告的是一个<i>事实</i>，不是一次失败。<code>-ENOENT</code> 意思是"没有这个文件"。<code>-EBUSY</code> 意思是"正在被占用"。<code>-ENOSPC</code>、<code>-EBADMSG</code>、<code>-ESTALE</code>、<code>-EUCLEAN</code> 是这一家族的其余成员。调用者测试这个事实然后继续——它不把错误当成操作的失败，而是当成信息。</p>
+                <p>注入一个假的 <code>-ENOENT</code>，事实就变成假的了。调用者相信它，走"没有这个文件"那条路径，但文件就在那儿。这是"跳过 ≠ 失败"的危险换了身衣服：函数返回 <code>-ENOENT</code> 是<i>因为</i>文件确实缺失，而文件的状态本该因此不同。跳过让状态保持不变，然后对它撒谎。</p>
+
+                <h3>通用错误码规则</h3>
+                <p>如果 <code>f()</code> 能返回好几个错误码，而标签里有一个通用的（<code>-ENOMEM</code>、<code>-EACCES</code>、<code>-EFAULT</code>、<code>-EINVAL</code>），就只保留通用的那些。理由是：通用错误是调用者准备得最充分的，也是测试台显示最不容易打破假设的。<code>-EPERM</code> 和它们一起保留。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-shield-halved"></i> 例外（又一次）</h2>
+                <p>这些规则如果直接套上去，几乎会把所有标签都摘掉。所以有豁免——而最有趣的一条是关于<b>入口点</b>的。</p>
+                <p>"调用者忽略结果"这条规则和<b>间接调用</b>有一个讨厌的互动。看 cover letter 给的这条链：</p>
+<pre class="code"><code>do_coredump()          &lt;- 忽略结果
+  kernel_sendmsg()
+    ...
+      udp_sendmsg()    &lt;- 通过 INDIRECT_CALL() 被摘标签</code></pre>
+                <p><code>udp_sendmsg()</code> 是通过一张函数指针表（<code>udp_prot</code>）到达的，不是直接调用。扫描只跟直接调用，它看不到这条间接路径是一个调用者。但它确实看到 <code>do_coredump()</code> 在某处忽略了一个间接通向 <code>udp_sendmsg()</code> 的结果。于是朴素的规则把一个 socket 处理器摘了标签——而这正是这个特性存在的意义所在的那类函数。</p>
+                <p>修法：表是一个用函数指针初始化的变量。入口点——系统调用、ioctl 处理器、socket 选项处理器、netlink 处理器——都在表里。如果 <code>f()</code> 出现在一张表里，那么"调用者忽略结果"这条规则就在 <code>f()</code> 这里停下：内核里一个遥远的用户没资格摘掉它的标签。扫描分不清入口点和别的回调，所以它把表里的<i>每一个</i>函数都当成入口点。</p>
+                <p>其余豁免安静一些：</p>
+                <ul>
+                    <li><b>子函数</b>（编译器生成的 <code>.cold</code> 和 <code>.__part.N</code> 符号）作为父函数的一部分处理，不独立处理。</li>
+                    <li><b><code>.init.text</code></b> 函数整个跳过——它们在 BPF 程序能挂上去之前就被释放了，也不可能当调用者。</li>
+                    <li><b>间接调用点</b>由一个单独的补丁（10）检查，因为直接调用分析看不到它们。</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-magnifying-glass-chart"></i> 之前和之后</h2>
+                <p>cover letter 自己的数字，x86-64 + clang：</p>
+
+                <table>
+                    <thead>
+                        <tr><th></th><th>之前</th><th>之后</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>带标签的函数</td><td class="num">21,613</td><td class="num">16,256</td></tr>
+                        <tr><td>resolve_btfids，8 核</td><td class="num">1.8 秒</td><td class="num">1.3 秒</td></tr>
+                        <tr><td>resolve_btfids，1 核</td><td class="num">1.8 秒</td><td class="num">2.7 秒</td></tr>
+                        <tr><td>最大 RSS</td><td class="num">145 MB</td><td class="num">180 MB</td></tr>
+                    </tbody>
+                </table>
+
+                <p>所以大约 <b>25% 的标签消失</b>——大约 5,400 个之前可挂载的函数现在被保护起来了。这就是交易：更少的注入点，更少的通过注入把内核搞坏的方式。</p>
+                <p>单核那一列才是诚实的。扫描现在既要解码调用者又要解码目标，工作量更大；多线程扫描（补丁 02）让常见情况更快，但单核构建要为这个工具多付 50% 的时间。（对一次内核构建来说，两种情况都是 0.9 秒。）</p>
+                <p>补丁拆分也显示了删掉的标签从哪来。补丁 04 一个——"摘掉结果被忽略的函数的标签"——在这个配置上就删掉了 <b>2,691 个标签</b>。这是最大的单条规则，也是崩溃实验最直接促成的一条。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-scale-balanced"></i> 为什么是启发式，以及为什么这正是重点</h2>
+                <p>cover letter 异常直白地说明了这是什么：</p>
+                <div class="callout">
+                    <b>这些规则是启发式的。</b>它们会摘掉一些本来可以安全跳过的函数的标签。而且，一个标签并不证明跳过是安全的。
+                </div>
+                <p>两处分开的承认，两处都重要：</p>
+                <ul>
+                    <li><b>假阳性。</b>一个本来安全的函数被摘了标签，因为它的调用者恰好看起来像忽略结果的调用者。你丢了一个本来能用的注入点。</li>
+                    <li><b>假阴性。</b>一个标签不是证明。给了三个理由：扫描看不到另一个模块里的调用者；看不到调用者错误路径里的 bug；虚拟机测试只触达了大约 20% 的带标签函数。一个活过了所有规则的标签，可能仍然是一次会崩溃的跳过。</li>
+                </ul>
+                <p>架构上的选择是：让安全边界成为一组<i>有文档、可测试</i>的、作用于调用图的规则，而不是一份必须手工维护的白名单。上一篇的评审批评——"硬编码的黑名单正是会腐烂的东西"——通过把黑名单变成<i>最后</i>手段（183 个名字，补丁 13 和 22）来回应，而不是把它当成机制。机制是调用图分析；黑名单是分析抓不住的那点残留。</p>
+                <p>这里还有一个可维护性的论据：每条规则都是一个带自测的补丁（14、15、19、21），所以规则有一个测试，改坏了会失败。黑名单是一个文件 <code>fmodret_deny.list</code>，不是一段 C 数组。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-gears"></i> 机制长什么样</h2>
+                <p>给想知道代码树里改了什么的人——这组补丁是 22 个补丁，+1,949 / −214 行，只动 <code>tools/bpf/resolve_btfids/</code> 和自测：</p>
+                <ul>
+                    <li>工具里的<b>新文件</b>：<code>fmodret_calls.c</code>（收集和裁剪调用点）、<code>text_retval.c</code>（沿调用者跟踪返回值）、<code>fmodret_deny.list</code>（那 183 个名字）。</li>
+                    <li><b>指令解码器</b>增加了比较和条件（补丁 03）："这个分支在值为负时跳转"，"这个分支在相等时跳转"。没有它，工具没法沿 <code>if (err)</code> 和 <code>IS_ERR()</code> 跟踪错误码。</li>
+                    <li><b>多线程</b>（补丁 02）：vmlinux 每个可用 CPU 一个线程，最多 8 个；模块一个。每个线程有自己的 LLVM 反汇编器，因为反汇编器有状态。</li>
+                    <li><b>分支解析</b>被提前，好让调用点分析在逐函数数据流之前跑（补丁 04）。</li>
+                    <li><b>函数指针表</b>（补丁 05）要求镜像读取器处理数据段，不只是代码——<code>image.c</code> 里那个 <code>SHF_ALLOC</code> 改动。</li>
+                    <li><b>陷阱</b>（补丁 06）：<code>WARN()</code> 和 <code>BUG()</code> 通过它们的 thunk 符号（x86 上是 <code>__SCT__WARN_trap</code>）或者通过指令是 LLVM 的 "trap"（<code>ud2</code>、<code>brk</code>）来识别。</li>
+                </ul>
+                <p>如果你读了上一篇并想问"可它怎么知道调用者检查了结果？"——<code>text_retval.c</code> 就是答案。它从调用点开始走调用者的控制流，跟踪哪些寄存器持有返回值，以及上一次比较告诉了你什么。它处理 <code>clang</code> 把 <code>err &lt; 0 ? err : 0</code> 变成 <code>err &amp; (err &gt;&gt; 31)</code> 的写法，并且区分"测试某一个具体错误码"（不算）和"测试是否失败"（算）。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-comments"></i> 评审会揪住的几个点</h2>
+                <h3>它仍然是启发式，用户仍然能把内核搞崩</h3>
+                <p>这组补丁降低了损坏率，但没有声称消除了它。一个活过所有规则的标签仍然不是安全证明。三个已知的盲区是：其他模块里的调用者、错误路径里的 bug，以及虚拟机测试从未触达的那 80% 带标签函数。其中任何一个都可能藏着一个剩余的崩溃。</p>
+
+                <h3>摘标签摘在了错误的方向上</h3>
+                <p>规则摘掉的是本来可以安全跳过的函数的标签。这是覆盖面的损失，不是安全问题——但对这个特性声称的目的来说，它是一个覆盖问题。上一篇的动机是"白名单覆盖了 1% 的真实修复；这个把比例提上去"。删掉 25% 的标签，把这份收益往回退了一部分。交易是明确的：16,256 个标签而不是 21,613 个，换来低得多的崩溃率。</p>
+
+                <h3>依赖配置和编译器</h3>
+                <p>"标签依赖配置和编译器。"一个昨天因为某函数有标签而能加载的程序，今天可能因为一个调用者被内联得不一样、或者一个配置项变了，而加载失败。对一个虚拟补丁工作流——上一篇的用例——来说，这意味着 BPF 程序的可挂载性是内核构建的属性，不是程序的属性。这原本就是上一组补丁的性质；现在更是了。</p>
+
+                <h3>实验不在补丁集里</h3>
+                <p>42 崩溃 / 29 卡死的实验写在 cover letter 里，但它的测试台不在补丁集里。自测（补丁 14、15、19、21）测的是规则，不是崩溃率。评审有理由要求把测试台也放进来，好让"少 25% 的标签换来少 X 次崩溃"这个说法能被重新测量。</p>
+
+                <h3>范围仍然不包括不可信参数</h3>
+                <p>和上一组一样，把被拦截函数的参数当作不可信指针的那些补丁被拆出去了。所以这一组缩小的是函数的<i>集合</i>，不是挂上去的程序的<i>行为</i>。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-flag-checkered"></i> 它本质上是什么</h2>
+                <p>上一组问"BPF 能让任意内核函数失败吗？"，回答"能，每个函数一个标签"。这一组问的是实验逼出来的后续问题："跳过<i>这个</i>函数安全吗？"，回答"取决于谁调用它——所以构建过程现在去看谁调用它。"</p>
+                <p>它不是标签格式的收紧，也不是新的校验器检查。它是一组作用在调用图上的静态分析规则，在链接期运行，决定哪些标签活下来。可注入与不可注入的边界，现在是调用图，不是函数。</p>
+                <p>实测代价：大约 25% 的标签被删掉，也就是大约 25% 之前可挂载的函数不再可挂载。换来的是，测试中把内核搞崩或卡死的那类跳过——忽略结果、WARN/BUG/重试、状态错误码、副作用——基本从标签集合里消失了。</p>
+                <div class="callout callout-info">
+                    <b>具体到 LoongArch：</b>这组补丁的架构面很小。新分析是与机器码无关的；它跑在解码后的指令流上，所以一旦 opcode 表和 LLVM MC 支持存在，LoongArch 就能继承它。x86 专属的部分是识别 WARN 用的 <code>__SCT__WARN_trap</code> 符号，以及陷阱检测（<code>ud2</code> 对 <code>brk</code>）——每个架构要提供自己的。那 183 个名字的黑名单按写法是与架构无关的，这既是优点也是隐患：它是从 x86-64 的崩溃数据里建起来的，未必匹配 LoongArch 的需要。
+                </div>
+                <p><b>来源：</b>补丁集见 <a href="https://lore.kernel.org/bpf/CAEXv5_hC9XTo-yA+EzHK0s4iq0mAsJERZu_fHOZG1=+9AxQ+8Q@mail.gmail.com/T/#m8ec0881722d7351c969c52974627e590dbddba49" target="_blank" rel="noopener">lore.kernel.org</a>；我们关于扫描系列的上一篇在<a href="./2026-11-27-bpf-fmodret-scan.html?lang=zh">这里</a>。文中所有数字均来自作者自测，未经独立验证。</p>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
