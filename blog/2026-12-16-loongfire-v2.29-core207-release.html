@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoongFire v2.29 (Core207) Release Notes · LoongFire Blog</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .story-card pre { background: #f3ece0; padding: .9rem 1.1rem; border-radius: 6px; overflow-x: auto; font-size: .88em; color: #4a2a1a; }
+        .story-card pre code { background: none; padding: 0; color: inherit; }
+        .release-table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: .9em; }
+        .release-table th, .release-table td { border: 1px solid #e6dcc8; padding: .45rem .7rem; text-align: left; color: #3a3126; }
+        .release-table th { background: #f0e4cc; color: #7a5a1a; font-weight: 600; }
+        .release-table tr:nth-child(even) td { background: #fffaf0; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <nav class="navbar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="../index.html" class="nav-link"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="../index.html#project" class="nav-link"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+                <div class="dropdown-content">
+                    <a href="../index.html#project"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                    <a href="../index.html#loongson-port"><span data-lang="en">Loongson Port</span><span data-lang="zh">龙芯移植</span></a>
+                    <a href="../index.html#team"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Resources</span><span data-lang="zh">资源</span></a>
+                <div class="dropdown-content">
+                    <a href="https://ipfire.org/" target="_blank"><span data-lang="en">IPFire Docs</span><span data-lang="zh">IPFire 文档</span></a>
+                    <a href="https://ebpf.io/" target="_blank"><span data-lang="en">eBPF.io</span><span data-lang="zh">eBPF 官网</span></a>
+                    <a href="https://github.com/vincentmli/loongfire" target="_blank"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="index.html" class="nav-link"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+                <div class="dropdown-content">
+                    <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                    <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+                </div>
+            </li>
+            <li class="nav-item dropdown">
+                <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+                <div class="dropdown-content">
+                    <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                    <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                    <a href="https://space.bilibili.com/622328985" target="_blank"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+                </div>
+            </li>
+            <li class="nav-item"><a href="../index.html#contactSection" class="nav-link"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+        </ul>
+    </nav>
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">LoongFire v2.29 (Core207) Release Notes</h1>
+            <h1 data-lang="zh">LoongFire v2.29（Core207）发布说明</h1>
+            <p class="subtitle" data-lang="en">Beelink MEPro Loongson 2K3000 Wi-Fi router support, kernel 7.3.9, hostapd in core, glibc security fixes, and a full IPFire Core207 sync.</p>
+            <p class="subtitle" data-lang="zh">支持 Beelink MEPro 龙芯 2K3000 作为 Wi-Fi 路由器，内核 7.3.9，hostapd 纳入核心，glibc 安全修复，并完整同步 IPFire Core207。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-16</span><span data-lang="zh">2026-12-16</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-tag"></i>
+                <span data-lang="en">v2.29 / core207</span><span data-lang="zh">v2.29 / core207</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">release</span>
+                <span class="story-tag">core207</span>
+                <span class="story-tag">Wi-Fi</span>
+                <span class="story-tag">hostapd</span>
+                <span class="story-tag">kernel</span>
+                <span class="story-tag">glibc</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> Overview</h2>
+                <p><b>Release Date:</b> December 16, 2026</p>
+                <p>LoongFire v2.29 (Core207) is a major update that syncs with IPFire Core207 upstream changes, adds full support for the Beelink MEPro Loongson 2K3000 as a Wi-Fi router, moves hostapd into the core system, updates the kernel to 7.3.9, and includes numerous package updates, security fixes, and bug fixes.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-star"></i> Highlights</h2>
+                <ul>
+                    <li><b>Beelink MEPro Loongson 2K3000</b> now supported as a Wi-Fi router — kernel support for the Realtek RTL8852BE, Wi-Fi power management fixes, and hostapd in core</li>
+                    <li><b>hostapd moved to core</b> — Wi-Fi AP configuration is now readily available for both the Beelink MEPro 2K3000 and the Mofine 700s Loongson 3A6000 NUC</li>
+                    <li><b>Kernel updated to 7.3.9</b> (from 7.3.4) with LoongArch BPF improvements</li>
+                    <li><b>glibc security fixes</b> — seven GLIBC-SA advisories applied (CVE-2026-126765, CVE-2026-86805, CVE-2026-95818, CVE-2026-8674, CVE-2026-19542, CVE-2026-19499, CVE-2026-18374)</li>
+                    <li>Full upstream IPFire Core207 sync — telemetry 1.0, suricata, hostapd, knot-resolver, and more</li>
+                    <li>Numerous package updates and bug fixes</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plus-circle"></i> New Features &amp; Enhancements</h2>
+
+                <h3>Beelink MEPro Loongson 2K3000 Wi-Fi Router Support</h3>
+                <ul>
+                    <li><b>Kernel support:</b> Enabled <code>CONFIG_RTW89_8852BE</code> for the Realtek RTL8852BE Wi-Fi adapter built into the Beelink MEPro Loongson 2K3000</li>
+                    <li><b>Wi-Fi power management fix:</b> Added a <code>modprobe.d</code> configuration that disables power management and PCIe ASPM for the <code>rtw89</code> driver by default, preventing TX queue flush timeouts and disconnects when operating the RTL8852BE in AP mode</li>
+                    <li><b>hostapd moved to core:</b> hostapd is now a core component (previously an add-on), making Wi-Fi AP configuration readily available. This benefits both the Beelink MEPro Loongson 2K3000 and the Mofine 700s Loongson 3A6000 NUC, both of which have built-in Wi-Fi modules ready for AP mode</li>
+                </ul>
+
+                <h3>Kernel</h3>
+                <ul>
+                    <li>Updated to <b>7.3.9</b> (from 7.3.4, via 7.3.7 and 7.3.8)
+                        <ul>
+                            <li>LoongArch BPF: Use <code>beqz</code>/<code>bnez</code> for trampoline branches (cleaner assembly generation)</li>
+                            <li>LoongArch BPF: Arena support now depends on 128-bit cmpxchg, preventing misleading <code>-ENOMEM</code> failures on CPUs without the SCQ extension (e.g. Loongson-3A5000); arena map creation now cleanly fails with <code>-EOPNOTSUPP</code></li>
+                        </ul>
+                    </li>
+                    <li>LoongArch64 kernel: Enabled <b>LANDLOCK</b> and <b>LSM</b> support</li>
+                    <li>Kernel: Enabled Realtek NIC and Wi-Fi devices (<code>CONFIG_RTW89_8852BE</code>)</li>
+                    <li><code>mountkernfs</code>: Mount <code>securityfs</code> (enables Landlock/lockdown state visibility)</li>
+                </ul>
+
+                <h3>Security Updates</h3>
+                <ul>
+                    <li><b>glibc (synced from IPFire Core207):</b> Applied fixes for multiple security advisories:
+                        <ul>
+                            <li><b>GLIBC-SA-2026-0032</b> (CVE-2026-126765) — Double free after allocation failure in <code>glob</code></li>
+                            <li><b>GLIBC-SA-2026-0022</b> (CVE-2026-86805) — AT_SECURE programs may load attacker-controlled code via <code>$ORIGIN</code> (TOCTOU race in <code>ld.so</code>)</li>
+                            <li><b>GLIBC-SA-2026-0023</b> (CVE-2026-95818) — AT_SECURE program buffer overflow via <code>$ORIGIN</code> processing</li>
+                            <li><b>GLIBC-SA-2026-0021</b> (CVE-2026-8674) — Assertion failure in DNS stub resolver with a long search domain</li>
+                            <li><b>GLIBC-SA-2026-0018</b> (CVE-2026-19542) — Stack-based out-of-bounds write in <code>tdelete</code> during tree rebalancing</li>
+                            <li><b>GLIBC-SA-2026-0017</b> (CVE-2026-19499) — Buffer overflow in <code>strfmon</code> and <code>strfmon_l</code> right-justification padding</li>
+                            <li><b>GLIBC-SA-2026-0015</b> (CVE-2026-18374) — Buffer overflow in <code>fopen</code> mode argument processing</li>
+                        </ul>
+                    </li>
+                    <li><b>Suricata</b> updated to 8.0.9</li>
+                    <li><b>httpd</b>: Load <code>reqtimeout_module</code> to mitigate CVE-2007-6750 (Slowloris)</li>
+                    <li><b>shadow</b> updated to 4.20.4 (includes 1 security fix)</li>
+                    <li><b>dracut</b> updated to 113 (includes 13 security vulnerability fixes)</li>
+                    <li><b>multipath-tools</b> updated to 0.15.1 (includes 7 vulnerability fixes)</li>
+                </ul>
+
+                <h3>Core System &amp; Build System</h3>
+                <ul>
+                    <li><code>make.sh</code>: Aligned with IPFire Core207 — added missing packages, Python packages, and Rust package builds</li>
+                    <li><code>make.sh</code>: Reimplemented <code>/usr/src</code> ramdisk (tmpfs) with configurable <code>USR_SRC_RAMDISK_SIZE</code> (default 8G)</li>
+                    <li><code>make.sh</code>: Added rootfile consistency checking</li>
+                    <li><code>make.sh</code>: Fixed <code>config.guess</code> error via <code>UPDATE_AUTOMAKE</code></li>
+                    <li><b>cbindgen</b>: New package (required for building patched Suricata)</li>
+                    <li><b>libcpuid</b>: New package (used by fireinfo for CPU identification)</li>
+                    <li><b>liburing</b>: New package (io_uring userspace library)</li>
+                    <li><b>python3-cryptography</b>: Now built for LoongFire (requires Rust)</li>
+                    <li><b>Rust packages</b>: Build now aligned with IPFire Core207</li>
+                    <li><b>tools/check-lfs-checksums.sh</b>: New script to verify b2sum checksums</li>
+                    <li><b>Removed</b>: <code>memory.cgi</code>, collectd startup script, libselinux/libsepol packages</li>
+                    <li><b>Removed</b>: <code>pam_cap.so</code> from libcap rootfile (no longer shipped by IPFire)</li>
+                </ul>
+
+                <h3>Networking &amp; Services</h3>
+                <ul>
+                    <li><b>hostapd</b> (synced from Core207): OWE (Opportunistic Wireless Encryption) support, WPA3/6 GHz enforcement, WPA1 dropped, transmit power fixes, HE/EHT beamforming detection fixes, antenna pattern fixes, and more</li>
+                    <li><b>OpenVPN</b>: Management interface of N2N connections moved to a UNIX socket; new <code>OpenVPN::n2n_status()</code> helper and tests</li>
+                    <li><b>red</b>: PPP secrets now written right before <code>pppd</code> starts (fixes PPPoE with pppd 2.5.4+)</li>
+                    <li><b>proxy</b>: Default PAC file now returns <code>DIRECT</code> (fixes #14782)</li>
+                    <li><b>knot-resolver</b>: Added <code>force-reload</code>, fixed TLS task leak, limited workers to 8, made API socket group-accessible</li>
+                    <li><b>initscripts</b>: Processes now start with the primary group of the user</li>
+                    <li><b>sshd</b>: Regenerates empty or invalid SSH host keys (fixes interrupted first boot)</li>
+                    <li><b>telemetry</b>: Synced to snapshot <code>eaf3564</code> — improved wireless statistics, signal handling, process graph fixes; updated to version 1.0</li>
+                    <li><b>backup</b>: Recreates telemetry user/groups on restore (fixes #15194)</li>
+                    <li><b>ids-functions.pl</b>: Synced from Core207 — merged <code>get_aliases()</code>, moved <code>get_nameservers()</code>, dropped deprecated functions, reworked rulesdir cleanup</li>
+                    <li><b>time.cgi</b>: Shows ntpd/chrony graphs and system clock offset/frequency</li>
+                    <li><b>gui.cgi</b>: Selects locale instead of only language (fixes temperature units and graph translation)</li>
+                    <li><b>lang.pl</b>: Offers Czech translation; fixed undefined country warning</li>
+                    <li><b>logwatch</b>: Filtered unnecessary syslogd/dhcpd entries from firewall summary</li>
+                    <li><b>observium-agent</b>: Added and enabled ntpd script</li>
+                </ul>
+
+                <h3>cdrom / Boot / Firmware</h3>
+                <ul>
+                    <li><b>cdrom</b>: Fixed skipping memtest on RISC-V</li>
+                    <li><b>Linux</b>: No <code>framebuffer.conf</code> for x86_64</li>
+                    <li><b>u-boot</b>: Synced config from Core207 (Raspberry Pi 4 serial console fix, <code>@KERNEL_RELEASE@</code> placeholder)</li>
+                    <li><b>linux-firmware</b>: Kept previous BCM43455 firmware (7.45.234) to fix Android client connectivity on Raspberry Pi 4 (fixes #15180)</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-box-open"></i> Package Updates</h2>
+                <table class="release-table">
+                    <thead>
+                        <tr><th>Package</th><th>New Version</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>apache</td><td>2.4.71</td></tr>
+                        <tr><td>aprutil</td><td>1.6.6</td></tr>
+                        <tr><td>automake</td><td>1.20</td></tr>
+                        <tr><td>bash</td><td>5.3.20 (version string now includes patch number)</td></tr>
+                        <tr><td>beep</td><td>1.4.12</td></tr>
+                        <tr><td>btrfs-progs</td><td>7.3</td></tr>
+                        <tr><td>cmake</td><td>4.5.0</td></tr>
+                        <tr><td>dbus</td><td>1.16.4</td></tr>
+                        <tr><td>dracut</td><td>113</td></tr>
+                        <tr><td>exfatprogs</td><td>1.4.5</td></tr>
+                        <tr><td>expat</td><td>2.10.0</td></tr>
+                        <tr><td>fireinfo</td><td>2.3.0</td></tr>
+                        <tr><td>flex</td><td>2.6.15</td></tr>
+                        <tr><td>fontconfig</td><td>2.18.4</td></tr>
+                        <tr><td>fribidi</td><td>1.0.18</td></tr>
+                        <tr><td>git</td><td>2.56.1</td></tr>
+                        <tr><td>gnutls</td><td>3.8.14</td></tr>
+                        <tr><td>haproxy</td><td>3.4.7</td></tr>
+                        <tr><td>intel-microcode</td><td>20261110</td></tr>
+                        <tr><td>iotop</td><td>1.33</td></tr>
+                        <tr><td>kmod</td><td>34.3</td></tr>
+                        <tr><td>libffi</td><td>3.8.1</td></tr>
+                        <tr><td>libjpeg</td><td>3.2.1</td></tr>
+                        <tr><td>libmpg123</td><td>(PROG fix)</td></tr>
+                        <tr><td>libseccomp</td><td>2.6.2</td></tr>
+                        <tr><td>libssh</td><td>0.12.2</td></tr>
+                        <tr><td>libuv</td><td>1.53.0</td></tr>
+                        <tr><td>libvirt</td><td>12.9.0</td></tr>
+                        <tr><td>lldpd</td><td>1.0.23</td></tr>
+                        <tr><td>lvm2</td><td>2.03.44</td></tr>
+                        <tr><td>lz4</td><td>1.11.1</td></tr>
+                        <tr><td>lzip</td><td>1.26</td></tr>
+                        <tr><td>monit</td><td>6.1.0</td></tr>
+                        <tr><td>multipath-tools</td><td>0.15.1</td></tr>
+                        <tr><td>nagios_nrpe</td><td>4.2.0</td></tr>
+                        <tr><td>nano</td><td>9.3</td></tr>
+                        <tr><td>nfs</td><td>3.2.1</td></tr>
+                        <tr><td>nginx</td><td>1.31.10</td></tr>
+                        <tr><td>oath-toolkit</td><td>2.6.15</td></tr>
+                        <tr><td>ppp</td><td>2.5.5</td></tr>
+                        <tr><td>readline</td><td>8.3.6 (version string now includes patch number)</td></tr>
+                        <tr><td>rsync</td><td>3.5.2</td></tr>
+                        <tr><td>ruby</td><td>4.0.10</td></tr>
+                        <tr><td>shadow</td><td>4.20.4</td></tr>
+                        <tr><td>spectre-meltdown-checker</td><td>26.36.0913490</td></tr>
+                        <tr><td>suricata</td><td>8.0.9</td></tr>
+                        <tr><td>Tor</td><td>0.4.9.17</td></tr>
+                        <tr><td>tshark</td><td>4.6.10</td></tr>
+                        <tr><td>tzdata</td><td>2026f</td></tr>
+                        <tr><td>usbutils</td><td>020</td></tr>
+                        <tr><td>vectorscan</td><td>5.4.12</td></tr>
+                        <tr><td>wavemon</td><td>0.9.7</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wrench"></i> Bug Fixes</h2>
+                <ul>
+                    <li><b>apcupsd</b>: Bumped <code>PAK_VER</code> to 12 (fixes Bug #14841)</li>
+                    <li><b>suricata-reporter</b>: Corrected permissions for <code>suricata-report-cron</code> (Bug #14840)</li>
+                    <li><b>proxy</b>: Default PAC file returns <code>DIRECT</code> (#14782)</li>
+                    <li><b>backup</b>: Telemetry user/groups recreated on restore (#15194)</li>
+                    <li><b>linux-firmware</b>: BCM43455 firmware reverted for Android clients (#15180)</li>
+                    <li><b>sshd</b>: Empty/invalid SSH host keys now regenerated</li>
+                    <li><b>loxilb</b>: Fixed Go 1.26.11/1.27 build with legacy <code>-l:</code> linker flags (linked datapath archives by path)</li>
+                    <li><b>libcap</b>: Dropped <code>pam_cap.so</code> from rootfile (fixes cdrom build failure)</li>
+                    <li><b>configroot</b>: Restored loongfire <code>optionsfw</code> setting</li>
+                    <li><b>make.sh</b>: Fixed various build ordering and rootfile consistency issues</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-sync-alt"></i> Upstream Sync from IPFire Core207</h2>
+                <p>The following components were synced from IPFire Core207:</p>
+                <ul>
+                    <li>glibc (with all security patches)</li>
+                    <li>telemetry</li>
+                    <li>suricata</li>
+                    <li>hostapd</li>
+                    <li>ids-functions.pl</li>
+                    <li>knot-resolver</li>
+                    <li>sysctl.conf</li>
+                    <li>lang.pl</li>
+                    <li>gui.cgi</li>
+                    <li>index.cgi</li>
+                    <li>time.cgi</li>
+                    <li>u-boot</li>
+                    <li>libcap</li>
+                    <li>And numerous package updates and build system improvements</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-info-circle"></i> Known Issues / Notes</h2>
+                <ul>
+                    <li><code>swtpm</code>: Currently ignored in build (expects <code>expect</code> package, unresolved)</li>
+                    <li><code>suricata</code>: Requires <code>cbindgen</code> and patched build for full functionality</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-award"></i> Credits</h2>
+                <p><b>LoongFire maintainer:</b> Vincent Li</p>
+                <p>Upstream IPFire contributors whose work is included:</p>
+                <ul>
+                    <li>Michael Tremer</li>
+                    <li>Adolf Belka</li>
+                    <li>Antonio Quartulli</li>
+                    <li>Stefan Schantl</li>
+                    <li>Arne Fitzenreiter</li>
+                    <li>Peter Müller</li>
+                    <li>Matthias Fischer</li>
+                    <li>Tiezhu Yang (LoongArch BPF fixes)</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-code-branch"></i> Kernel Changelog</h2>
+                <p>LoongFire v2.29 (Core207) updates the Linux kernel from <b>7.3.4</b> through <b>7.3.7</b>, <b>7.3.8</b>, and <b>7.3.9</b>. The 7.3.8 and 7.3.9 updates required no rootfile changes. Full upstream changelogs are available at:</p>
+                <ul>
+                    <li><a href="https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.7" target="_blank">ChangeLog-7.3.7</a></li>
+                    <li><a href="https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.8" target="_blank">ChangeLog-7.3.8</a></li>
+                    <li><a href="https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.9" target="_blank">ChangeLog-7.3.9</a></li>
+                </ul>
+
+                <h3>Linux 7.3.7 — LoongArch BPF Improvements</h3>
+                <p>This release includes two LoongArch-specific BPF fixes relevant to LoongFire:</p>
+                <ul>
+                    <li><b>LoongArch: BPF: Make use of <code>beqz</code> and <code>bnez</code> for trampoline branches</b><br>
+                    The BPF trampoline branch implementation did not match its own technical comments: the code used <code>larch_insn_gen_beq</code>, while the comment indicated <code>beqz</code> should be used. Since the BPF trampoline size is restricted to a single memory page (at most 64KB on LoongArch) and cannot cross the original 16-bit branch offset limit of the <code>reg2i16</code> format, switching to <code>beqz</code> (which belongs to the <code>reg1i21</code> format) avoids explicitly specifying the zero register during dynamic JIT encoding, resulting in cleaner assembly generation. The same optimization was applied to <code>bne</code> → <code>bnez</code>.</li>
+                    <li><b>LoongArch: BPF: Make arena support depend on 128-bit cmpxchg</b><br>
+                    Testing <code>bpf selftest "jit_insns/cast_to_user"</code> showed different behavior across Loongson machines: the Loongson-3A6000 passed, while the Loongson-3A5000 failed with a misleading <code>-ENOMEM</code> error. The arena range tree uses the <code>kmalloc_nolock()</code> API, which requires 128-bit atomic cmpxchg — a feature provided by the hardware SCQ extension and assembler support. On CPUs without the SCQ extension (or with older assemblers lacking <code>sc.q</code> support), arena map creation failed with a misleading <code>-ENOMEM</code>. The fix guards <code>bpf_jit_supports_arena()</code> with an <code>#ifdef</code> block and safely returns <code>system_has_cmpxchg128()</code> if defined, otherwise falling back to <code>false</code>. Arena map creation now cleanly fails with <code>-EOPNOTSUPP</code> on systems without the assembler or hardware support — similar to the RISC-V ZACAS handling.</li>
+                </ul>
+
+                <h3>Linux 7.3.8 and 7.3.9</h3>
+                <p>Routine stable kernel updates with no rootfile changes.</p>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 概述</h2>
+                <p><b>发布日期：</b>2026 年 12 月 16 日</p>
+                <p>LoongFire v2.29（Core207）是一次重大更新：同步 IPFire Core207 上游改动，新增对 Beelink MEPro 龙芯 2K3000 作为 Wi-Fi 路由器的完整支持，将 hostapd 纳入核心系统，内核更新到 7.3.9，并包含大量软件包更新、安全修复与缺陷修复。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-star"></i> 亮点</h2>
+                <ul>
+                    <li><b>Beelink MEPro 龙芯 2K3000</b> 现已支持作为 Wi-Fi 路由器 —— 内核支持 Realtek RTL8852BE，Wi-Fi 电源管理修复，hostapd 纳入核心</li>
+                    <li><b>hostapd 移入核心</b> —— Beelink MEPro 2K3000 与 Mofine 700s 龙芯 3A6000 NUC 均可便捷配置 Wi-Fi AP</li>
+                    <li><b>内核更新到 7.3.9</b>（原 7.3.4），包含龙架构 BPF 改进</li>
+                    <li><b>glibc 安全修复</b> —— 应用了七个 GLIBC-SA 安全公告（CVE-2026-126765、CVE-2026-86805、CVE-2026-95818、CVE-2026-8674、CVE-2026-19542、CVE-2026-19499、CVE-2026-18374）</li>
+                    <li>完整同步上游 IPFire Core207 —— telemetry 1.0、suricata、hostapd、knot-resolver 等</li>
+                    <li>大量软件包更新与缺陷修复</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-plus-circle"></i> 新特性与改进</h2>
+
+                <h3>Beelink MEPro 龙芯 2K3000 Wi-Fi 路由器支持</h3>
+                <ul>
+                    <li><b>内核支持：</b>为 Beelink MEPro 龙芯 2K3000 内置的 Realtek RTL8852BE Wi-Fi 适配器启用 <code>CONFIG_RTW89_8852BE</code></li>
+                    <li><b>Wi-Fi 电源管理修复：</b>新增 <code>modprobe.d</code> 配置，默认禁用 <code>rtw89</code> 驱动的电源管理与 PCIe ASPM，避免 RTL8852BE 在 AP 模式下出现 TX 队列刷新超时与断连</li>
+                    <li><b>hostapd 移入核心：</b>hostapd 现为核心组件（原为附加组件），使 Wi-Fi AP 配置随时可用。Beelink MEPro 龙芯 2K3000 与 Mofine 700s 龙芯 3A6000 NUC 均内置可用于 AP 模式的 Wi-Fi 模块，均可受益</li>
+                </ul>
+
+                <h3>内核</h3>
+                <ul>
+                    <li>更新到 <b>7.3.9</b>（原 7.3.4，经由 7.3.7 与 7.3.8）
+                        <ul>
+                            <li>龙架构 BPF：trampoline 分支改用 <code>beqz</code>/<code>bnez</code>（汇编生成更简洁）</li>
+                            <li>龙架构 BPF：arena 支持改为依赖 128 位 cmpxchg，避免在无 SCQ 扩展的 CPU（如龙芯 3A5000）上出现误导性的 <code>-ENOMEM</code> 失败；arena map 创建现在会以 <code>-EOPNOTSUPP</code> 干净地失败</li>
+                        </ul>
+                    </li>
+                    <li>龙架构内核：启用 <b>LANDLOCK</b> 与 <b>LSM</b> 支持</li>
+                    <li>内核：启用 Realtek 网卡与 Wi-Fi 设备（<code>CONFIG_RTW89_8852BE</code>）</li>
+                    <li><code>mountkernfs</code>：挂载 <code>securityfs</code>（可查看 Landlock/lockdown 状态）</li>
+                </ul>
+
+                <h3>安全更新</h3>
+                <ul>
+                    <li><b>glibc（同步自 IPFire Core207）：</b>应用了多项安全公告修复：
+                        <ul>
+                            <li><b>GLIBC-SA-2026-0032</b>（CVE-2026-126765）—— <code>glob</code> 中分配失败后的双重释放</li>
+                            <li><b>GLIBC-SA-2026-0022</b>（CVE-2026-86805）—— AT_SECURE 程序可能通过 <code>$ORIGIN</code> 加载攻击者控制的代码（<code>ld.so</code> 中的 TOCTOU 竞态）</li>
+                            <li><b>GLIBC-SA-2026-0023</b>（CVE-2026-95818）—— AT_SECURE 程序通过 <code>$ORIGIN</code> 处理导致的缓冲区溢出</li>
+                            <li><b>GLIBC-SA-2026-0021</b>（CVE-2026-8674）—— DNS stub resolver 在搜索域过长时断言失败</li>
+                            <li><b>GLIBC-SA-2026-0018</b>（CVE-2026-19542）—— <code>tdelete</code> 在树再平衡时的栈上越界写</li>
+                            <li><b>GLIBC-SA-2026-0017</b>（CVE-2026-19499）—— <code>strfmon</code> 与 <code>strfmon_l</code> 右对齐填充时的缓冲区溢出</li>
+                            <li><b>GLIBC-SA-2026-0015</b>（CVE-2026-18374）—— <code>fopen</code> 模式参数处理中的缓冲区溢出</li>
+                        </ul>
+                    </li>
+                    <li><b>Suricata</b> 更新到 8.0.9</li>
+                    <li><b>httpd</b>：加载 <code>reqtimeout_module</code> 以缓解 CVE-2007-6750（Slowloris）</li>
+                    <li><b>shadow</b> 更新到 4.20.4（含 1 项安全修复）</li>
+                    <li><b>dracut</b> 更新到 113（含 13 项安全漏洞修复）</li>
+                    <li><b>multipath-tools</b> 更新到 0.15.1（含 7 项漏洞修复）</li>
+                </ul>
+
+                <h3>核心系统与构建系统</h3>
+                <ul>
+                    <li><code>make.sh</code>：与 IPFire Core207 对齐 —— 补充缺失的软件包、Python 包与 Rust 包构建</li>
+                    <li><code>make.sh</code>：重新实现 <code>/usr/src</code> ramdisk（tmpfs），<code>USR_SRC_RAMDISK_SIZE</code> 可配置（默认 8G）</li>
+                    <li><code>make.sh</code>：新增 rootfile 一致性检查</li>
+                    <li><code>make.sh</code>：通过 <code>UPDATE_AUTOMAKE</code> 修复 <code>config.guess</code> 错误</li>
+                    <li><b>cbindgen</b>：新软件包（构建打过补丁的 Suricata 所需）</li>
+                    <li><b>libcpuid</b>：新软件包（fireinfo 用于识别 CPU）</li>
+                    <li><b>liburing</b>：新软件包（io_uring 用户空间库）</li>
+                    <li><b>python3-cryptography</b>：现为 LoongFire 构建（依赖 Rust）</li>
+                    <li><b>Rust 软件包</b>：构建现已与 IPFire Core207 对齐</li>
+                    <li><b>tools/check-lfs-checksums.sh</b>：新增用于校验 b2sum 的脚本</li>
+                    <li><b>移除</b>：<code>memory.cgi</code>、collectd 启动脚本、libselinux/libsepol 软件包</li>
+                    <li><b>移除</b>：libcap rootfile 中的 <code>pam_cap.so</code>（IPFire 已不再提供）</li>
+                </ul>
+
+                <h3>网络与服务</h3>
+                <ul>
+                    <li><b>hostapd</b>（同步自 Core207）：OWE（机会性无线加密）支持，强制 WPA3/6 GHz，移除 WPA1，发射功率修复，HE/EHT 波束成形检测修复，天线方向图修复等</li>
+                    <li><b>OpenVPN</b>：N2N 连接的管理接口迁移到 UNIX socket；新增 <code>OpenVPN::n2n_status()</code> 辅助函数及测试</li>
+                    <li><b>red</b>：PPP 密钥现在在 <code>pppd</code> 启动前才写入（修复 pppd 2.5.4+ 的 PPPoE 问题）</li>
+                    <li><b>proxy</b>：默认 PAC 文件现在返回 <code>DIRECT</code>（修复 #14782）</li>
+                    <li><b>knot-resolver</b>：新增 <code>force-reload</code>，修复 TLS 任务泄漏，worker 上限设为 8，API socket 允许同组访问</li>
+                    <li><b>initscripts</b>：进程现在以用户的主组启动</li>
+                    <li><b>sshd</b>：重新生成空或无效的 SSH 主机密钥（修复首次启动中断问题）</li>
+                    <li><b>telemetry</b>：同步到快照 <code>eaf3564</code> —— 改进无线统计、信号处理、进程图表修复；更新到 1.0 版本</li>
+                    <li><b>backup</b>：恢复时重建 telemetry 用户/组（修复 #15194）</li>
+                    <li><b>ids-functions.pl</b>：同步自 Core207 —— 合并 <code>get_aliases()</code>，移动 <code>get_nameservers()</code>，移除废弃函数，重构 rulesdir 清理逻辑</li>
+                    <li><b>time.cgi</b>：显示 ntpd/chrony 图表以及系统时钟偏移/频率</li>
+                    <li><b>gui.cgi</b>：选择区域设置而不仅是语言（修复温度单位与图表翻译问题）</li>
+                    <li><b>lang.pl</b>：新增捷克语翻译；修复未定义国家警告</li>
+                    <li><b>logwatch</b>：过滤防火墙摘要中不必要的 syslogd/dhcpd 条目</li>
+                    <li><b>observium-agent</b>：新增并启用 ntpd 脚本</li>
+                </ul>
+
+                <h3>cdrom / 启动 / 固件</h3>
+                <ul>
+                    <li><b>cdrom</b>：修复在 RISC-V 上跳过 memtest 的问题</li>
+                    <li><b>Linux</b>：x86_64 不再需要 <code>framebuffer.conf</code></li>
+                    <li><b>u-boot</b>：同步 Core207 配置（树莓派 4 串口控制台修复，<code>@KERNEL_RELEASE@</code> 占位符）</li>
+                    <li><b>linux-firmware</b>：保留旧的 BCM43455 固件（7.45.234）以修复树莓派 4 上 Android 客户端的连接问题（修复 #15180）</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-box-open"></i> 软件包更新</h2>
+                <table class="release-table">
+                    <thead>
+                        <tr><th>软件包</th><th>新版本</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>apache</td><td>2.4.71</td></tr>
+                        <tr><td>aprutil</td><td>1.6.6</td></tr>
+                        <tr><td>automake</td><td>1.20</td></tr>
+                        <tr><td>bash</td><td>5.3.20（版本字符串现包含补丁号）</td></tr>
+                        <tr><td>beep</td><td>1.4.12</td></tr>
+                        <tr><td>btrfs-progs</td><td>7.3</td></tr>
+                        <tr><td>cmake</td><td>4.5.0</td></tr>
+                        <tr><td>dbus</td><td>1.16.4</td></tr>
+                        <tr><td>dracut</td><td>113</td></tr>
+                        <tr><td>exfatprogs</td><td>1.4.5</td></tr>
+                        <tr><td>expat</td><td>2.10.0</td></tr>
+                        <tr><td>fireinfo</td><td>2.3.0</td></tr>
+                        <tr><td>flex</td><td>2.6.15</td></tr>
+                        <tr><td>fontconfig</td><td>2.18.4</td></tr>
+                        <tr><td>fribidi</td><td>1.0.18</td></tr>
+                        <tr><td>git</td><td>2.56.1</td></tr>
+                        <tr><td>gnutls</td><td>3.8.14</td></tr>
+                        <tr><td>haproxy</td><td>3.4.7</td></tr>
+                        <tr><td>intel-microcode</td><td>20261110</td></tr>
+                        <tr><td>iotop</td><td>1.33</td></tr>
+                        <tr><td>kmod</td><td>34.3</td></tr>
+                        <tr><td>libffi</td><td>3.8.1</td></tr>
+                        <tr><td>libjpeg</td><td>3.2.1</td></tr>
+                        <tr><td>libmpg123</td><td>（PROG 修复）</td></tr>
+                        <tr><td>libseccomp</td><td>2.6.2</td></tr>
+                        <tr><td>libssh</td><td>0.12.2</td></tr>
+                        <tr><td>libuv</td><td>1.53.0</td></tr>
+                        <tr><td>libvirt</td><td>12.9.0</td></tr>
+                        <tr><td>lldpd</td><td>1.0.23</td></tr>
+                        <tr><td>lvm2</td><td>2.03.44</td></tr>
+                        <tr><td>lz4</td><td>1.11.1</td></tr>
+                        <tr><td>lzip</td><td>1.26</td></tr>
+                        <tr><td>monit</td><td>6.1.0</td></tr>
+                        <tr><td>multipath-tools</td><td>0.15.1</td></tr>
+                        <tr><td>nagios_nrpe</td><td>4.2.0</td></tr>
+                        <tr><td>nano</td><td>9.3</td></tr>
+                        <tr><td>nfs</td><td>3.2.1</td></tr>
+                        <tr><td>nginx</td><td>1.31.10</td></tr>
+                        <tr><td>oath-toolkit</td><td>2.6.15</td></tr>
+                        <tr><td>ppp</td><td>2.5.5</td></tr>
+                        <tr><td>readline</td><td>8.3.6（版本字符串现包含补丁号）</td></tr>
+                        <tr><td>rsync</td><td>3.5.2</td></tr>
+                        <tr><td>ruby</td><td>4.0.10</td></tr>
+                        <tr><td>shadow</td><td>4.20.4</td></tr>
+                        <tr><td>spectre-meltdown-checker</td><td>26.36.0913490</td></tr>
+                        <tr><td>suricata</td><td>8.0.9</td></tr>
+                        <tr><td>Tor</td><td>0.4.9.17</td></tr>
+                        <tr><td>tshark</td><td>4.6.10</td></tr>
+                        <tr><td>tzdata</td><td>2026f</td></tr>
+                        <tr><td>usbutils</td><td>020</td></tr>
+                        <tr><td>vectorscan</td><td>5.4.12</td></tr>
+                        <tr><td>wavemon</td><td>0.9.7</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-wrench"></i> 缺陷修复</h2>
+                <ul>
+                    <li><b>apcupsd</b>：将 <code>PAK_VER</code> 提升到 12（修复 Bug #14841）</li>
+                    <li><b>suricata-reporter</b>：修正 <code>suricata-report-cron</code> 的权限（Bug #14840）</li>
+                    <li><b>proxy</b>：默认 PAC 文件返回 <code>DIRECT</code>（#14782）</li>
+                    <li><b>backup</b>：恢复时重建 telemetry 用户/组（#15194）</li>
+                    <li><b>linux-firmware</b>：回退 BCM43455 固件以修复 Android 客户端（#15180）</li>
+                    <li><b>sshd</b>：空/无效的 SSH 主机密钥现会重新生成</li>
+                    <li><b>loxilb</b>：修复 Go 1.26.11/1.27 下旧式 <code>-l:</code> 链接标志的构建问题（按路径链接 datapath 归档）</li>
+                    <li><b>libcap</b>：从 rootfile 移除 <code>pam_cap.so</code>（修复 cdrom 构建失败）</li>
+                    <li><b>configroot</b>：恢复 loongfire <code>optionsfw</code> 设置</li>
+                    <li><b>make.sh</b>：修复多处构建顺序与 rootfile 一致性问题</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-sync-alt"></i> 同步自 IPFire Core207 上游</h2>
+                <p>以下组件同步自 IPFire Core207：</p>
+                <ul>
+                    <li>glibc（含全部安全补丁）</li>
+                    <li>telemetry</li>
+                    <li>suricata</li>
+                    <li>hostapd</li>
+                    <li>ids-functions.pl</li>
+                    <li>knot-resolver</li>
+                    <li>sysctl.conf</li>
+                    <li>lang.pl</li>
+                    <li>gui.cgi</li>
+                    <li>index.cgi</li>
+                    <li>time.cgi</li>
+                    <li>u-boot</li>
+                    <li>libcap</li>
+                    <li>以及大量软件包更新与构建系统改进</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-info-circle"></i> 已知问题 / 备注</h2>
+                <ul>
+                    <li><code>swtpm</code>：当前构建中忽略（需要 <code>expect</code> 软件包，尚未解决）</li>
+                    <li><code>suricata</code>：完整功能需要 <code>cbindgen</code> 与打补丁的构建</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-award"></i> 致谢</h2>
+                <p><b>LoongFire 维护者：</b>Vincent Li</p>
+                <p>本版本包含以下 IPFire 上游贡献者的工作：</p>
+                <ul>
+                    <li>Michael Tremer</li>
+                    <li>Adolf Belka</li>
+                    <li>Antonio Quartulli</li>
+                    <li>Stefan Schantl</li>
+                    <li>Arne Fitzenreiter</li>
+                    <li>Peter Müller</li>
+                    <li>Matthias Fischer</li>
+                    <li>Tiezhu Yang（龙架构 BPF 修复）</li>
+                </ul>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-code-branch"></i> 内核变更日志</h2>
+                <p>LoongFire v2.29（Core207）将 Linux 内核从 <b>7.3.4</b> 更新到 <b>7.3.7</b>、<b>7.3.8</b> 与 <b>7.3.9</b>。7.3.8 与 7.3.9 更新无 rootfile 变更。完整上游变更日志见：</p>
+                <ul>
+                    <li><a href="https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.7" target="_blank">ChangeLog-7.3.7</a></li>
+                    <li><a href="https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.8" target="_blank">ChangeLog-7.3.8</a></li>
+                    <li><a href="https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.9" target="_blank">ChangeLog-7.3.9</a></li>
+                </ul>
+
+                <h3>Linux 7.3.7 —— 龙架构 BPF 改进</h3>
+                <p>本版本包含两项与 LoongFire 相关的龙架构 BPF 修复：</p>
+                <ul>
+                    <li><b>龙架构：BPF：trampoline 分支改用 <code>beqz</code> 与 <code>bnez</code></b><br>
+                    原 BPF trampoline 分支实现与其技术注释不符：代码使用 <code>larch_insn_gen_beq</code>，而注释表明应使用 <code>beqz</code>。由于 BPF trampoline 大小限制在单个内存页内（龙架构上最多 64KB），不会超出 <code>reg2i16</code> 格式原有的 16 位分支偏移限制，改用 <code>beqz</code>（属于 <code>reg1i21</code> 格式）可避免在动态 JIT 编码时显式指定零寄存器，生成更简洁的汇编。同样的优化也应用于 <code>bne</code> → <code>bnez</code>。</li>
+                    <li><b>龙架构：BPF：arena 支持改为依赖 128 位 cmpxchg</b><br>
+                    测试 <code>bpf selftest "jit_insns/cast_to_user"</code> 时，不同龙芯机器表现不同：龙芯 3A6000 通过，而龙芯 3A5000 以误导性的 <code>-ENOMEM</code> 错误失败。arena range tree 使用 <code>kmalloc_nolock()</code> API，需要 128 位原子 cmpxchg —— 该特性由硬件 SCQ 扩展与汇编器支持提供。在无 SCQ 扩展的 CPU（或缺少 <code>sc.q</code> 支持的旧汇编器）上，arena map 创建会以误导性的 <code>-ENOMEM</code> 失败。该修复用 <code>#ifdef</code> 保护 <code>bpf_jit_supports_arena()</code>，若定义则安全返回 <code>system_has_cmpxchg128()</code>，否则回退为 <code>false</code>。现在在无汇编器或硬件支持的系统中，arena map 创建会以 <code>-EOPNOTSUPP</code> 干净地失败 —— 与 RISC-V ZACAS 的处理类似。</li>
+                </ul>
+
+                <h3>Linux 7.3.8 与 7.3.9</h3>
+                <p>常规稳定内核更新，无 rootfile 变更。</p>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
