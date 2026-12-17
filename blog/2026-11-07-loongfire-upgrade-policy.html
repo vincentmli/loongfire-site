@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LoongFire Upgrade Policy: Backup, Fresh Install, Restore · LoongFire Blog</title>
+    <title>LoongFire Upgrade &amp; Package Policy: Backup, Fresh Install, Restore · LoongFire Blog</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="../style.css">
     <style>
@@ -37,6 +37,14 @@
         .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
         .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
         body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+        .terminal {
+            background: #1e1e1e; color: #e8e8e8; border-radius: 8px;
+            padding: 1rem 1.2rem; margin: 1rem 0; overflow-x: auto;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            font-size: .82rem; line-height: 1.55; white-space: pre;
+        }
+        .terminal .prompt { color: #7ec96a; }
+        .terminal .comment { color: #8a8a8a; }
     </style>
     <!-- Early language application to avoid flash of bilingual content -->
     <script>
@@ -116,10 +124,10 @@
     <main class="story-wrap">
         <!-- story hero -->
         <div class="story-hero">
-            <h1 data-lang="en">LoongFire Upgrade Policy: Backup, Fresh Install, Restore</h1>
-            <h1 data-lang="zh">LoongFire 升级策略：备份、全新安装、恢复</h1>
-            <p class="subtitle" data-lang="en">Why LoongFire doesn't support in-place upgrades — and why that's an honest choice, not an oversight.</p>
-            <p class="subtitle" data-lang="zh">为什么 LoongFire 不支持原地升级——以及为什么这是诚实的取舍，而非疏忽。</p>
+            <h1 data-lang="en">LoongFire Upgrade &amp; Package Policy: Backup, Fresh Install, Restore</h1>
+            <h1 data-lang="zh">LoongFire 升级与软件包策略：备份、全新安装、恢复</h1>
+            <p class="subtitle" data-lang="en">Why LoongFire doesn't support in-place upgrades or on-line package installation — and why that's an honest choice, not an oversight.</p>
+            <p class="subtitle" data-lang="zh">为什么 LoongFire 不支持原地升级，也不支持在线安装软件包——以及为什么这是诚实的取舍，而非疏忽。</p>
             <p class="story-meta">
                 <i class="fas fa-calendar-alt"></i>
                 <span data-lang="en">2026-11-07</span><span data-lang="zh">2026-11-07</span>
@@ -132,6 +140,7 @@
             </p>
             <div class="story-tags">
                 <span class="story-tag">upgrade</span>
+                <span class="story-tag">pakfire</span>
                 <span class="story-tag">backup</span>
                 <span class="story-tag">policy</span>
                 <span class="story-tag">operations</span>
@@ -190,14 +199,120 @@
             </div>
 
             <div class="story-card">
-                <h2><i class="fas fa-clone"></i> Optional: Staged Rollout with a Spare Device</h2>
-                <p>If you have a spare device — or if the site is critical enough to justify keeping one — you can reduce production downtime by staging the work before cutover:</p>
+                <h2><i class="fas fa-layer-group"></i> Staged Rollout: a Spare Device (Recommended)</h2>
+                <p>For a smooth upgrade experience, <b>we recommend a spare device</b> — and, on top of that, <b>at least two disks in each device</b>, both the production box and the spare. The two-device setup is what makes the upgrade low-risk; the second disk on each box is what makes each device itself recoverable and re-staged without a reinstall.</p>
+
+                <h3>Why two devices, and why two disks per device</h3>
+                <ul>
+                    <li><b>Two devices</b> — stage the upgrade on the spare while production keeps running, then cut over. If the new release misbehaves, the old device is still intact and a swap away. This is also the shape a future keepalived active/standby deployment needs (see below).</li>
+                    <li><b>Two disks per device</b> — so each box can hold the old and new releases side by side, and a bad upgrade on either box is a reboot into the other disk rather than a reinstall. A spare with only one disk is a dead end if you need to get back to the previous release quickly.</li>
+                </ul>
+
+                <h3>How it works</h3>
                 <ol>
-                    <li>On the spare device, perform the fresh install, restore the backup, and run your full validation outside the production window.</li>
+                    <li>On the <b>spare device</b>, perform the fresh install of the new release, restore the backup, and run your full validation outside the production window.</li>
                     <li>Confirm the restored system is working correctly, including any hardware-specific configuration.</li>
                     <li>At cutover, swap the pre-staged device into production. Test the cutover itself (addressing, cabling, any hardware-specific settings) so the swap goes smoothly.</li>
+                    <li>Keep the old device — with its old release intact on its second disk — as the rollback path until you're confident in the new one.</li>
                 </ol>
-                <p>This moves the time-consuming and failure-prone steps out of the production window, leaving only a short swap. It doesn't remove downtime entirely — you still need a cutover — but it turns the upgrade into a brief, predictable change rather than an extended maintenance event. For critical sites, keeping a pre-staged spare is a sensible part of this policy.</p>
+
+                <h3>Example: two disks on a Loongson 2K3000</h3>
+                <p>Here is a Loongson 2K3000 with both an eMMC and an NVMe disk, each carrying a LoongFire installation with a different kernel — done deliberately to show the difference:</p>
+                <div class="terminal"><span class="prompt">[root@2k3000 ~]#</span> lsblk
+NAME         MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
+sda            8:0    1  14.9G  0 disk
+├─sda1         8:1    1  14.8G  0 part
+└─sda2         8:2    1    64M  0 part
+mmcblk0      179:0    0  29.2G  0 disk
+├─mmcblk0p1  179:1    0   512M  0 part
+├─mmcblk0p2  179:2    0    32M  0 part
+├─mmcblk0p3  179:3    0     1G  0 part
+└─mmcblk0p4  179:4    0  27.7G  0 part
+mmcblk0boot0 179:8    0     4M  1 disk
+mmcblk0boot1 179:16   0     4M  1 disk
+nvme0n1      259:0    0 238.5G  0 disk
+├─nvme0n1p1  259:1    0   512M  0 part /boot
+├─nvme0n1p2  259:2    0    32M  0 part /boot/efi
+├─nvme0n1p3  259:3    0     1G  0 part [SWAP]
+└─nvme0n1p4  259:4    0 236.9G  0 part /
+<span class="prompt">[root@2k3000 ~]#</span> cat /etc/os-release
+NAME="LoongFire"
+VERSION="2.29"
+ID=loongfire
+VERSION_ID=2
+PRETTY_NAME="LoongFire 2.29 (loongarch64) - core207 Development Build: main/efec0087-dirty"
+<span class="prompt">[root@2k3000 ~]#</span> uname -a
+Linux 2k3000.localdomain 7.3.8-loongfire #1 SMP PREEMPT_DYNAMIC Thu Dec 10 10:17:39 GMT 2026 loongarch64 GNU/Linux
+
+<span class="comment"># The same machine booted from the eMMC instead of the NVMe:</span>
+<span class="prompt">[root@orangepi ~]#</span> lsblk
+NAME         MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
+sda            8:0    1  14.9G  0 disk
+├─sda1         8:1    1  14.8G  0 part
+└─sda2         8:2    1    64M  0 part
+mmcblk0      179:0    0  29.2G  0 disk
+├─mmcblk0p1  179:1    0   512M  0 part /boot
+├─mmcblk0p2  179:2    0    32M  0 part /boot/efi
+├─mmcblk0p3  179:3    0     1G  0 part [SWAP]
+└─mmcblk0p4  179:4    0  27.7G  0 part /
+nvme0n1      259:0    0 238.5G  0 disk
+├─nvme0n1p1  259:1    0   512M  0 part
+├─nvme0n1p2  259:2    0    32M  0 part
+├─nvme0n1p3  259:3    0     1G  0 part
+└─nvme0n1p4  259:4    0 236.9G  0 part
+
+<span class="prompt">[root@orangepi ~]#</span> cat /etc/os-release
+NAME="LoongFire"
+VERSION="2.29"
+ID=loongfire
+VERSION_ID=2
+PRETTY_NAME="LoongFire 2.29 (loongarch64) - core207 Development Build: main/c7f5766b-dirty"
+<span class="prompt">[root@orangepi ~]#</span> uname -a
+Linux orangepi.localdomain 7.3.9-loongfire #1 SMP PREEMPT_DYNAMIC Wed Dec 16 06:53:21 GMT 2026 loongarch64 GNU/Linux</div>
+                <div class="callout callout-info">
+                    <i class="fas fa-circle-info"></i> The two installations above are the same release line but different builds and kernels (<code>7.3.8-loongfire</code> vs <code>7.3.9-loongfire</code>). The point is simply that the firmware can boot either disk, so you can pick the one you want at the BIOS/boot menu.
+                </div>
+
+                <h3>How it works in production</h3>
+                <p>Say you installed LoongFire core206 on the eMMC of the production device and are running core206. To move to core207 using the spare-device flow:</p>
+                <ol>
+                    <li><b>Back up</b> the configuration from core206 (the running production system on the production device's eMMC).</li>
+                    <li><b>Install</b> the new LoongFire core207 on the spare device's second disk, alongside the existing installation — the spare also has at least two disks, so it can hold both.</li>
+                    <li><b>Restore</b> the backup from core206 onto the spare's core207.</li>
+                    <li><b>Validate</b> core207 on the spare: firewall rules, VPN, DHCP/DNS, custom scripts, cron jobs, add-ons.</li>
+                    <li><b>Cut over</b> when you're satisfied. If core207 doesn't work out for any reason, simply <b>reboot the spare and choose the previous release from the BIOS boot menu</b>, or swap the old production device back in — the old installation is still intact.</li>
+                </ol>
+                <p>The new release gets a real install and a real restore on the spare before it ever carries production traffic, and the fallback is a reboot or a swap rather than a reinstall.</p>
+                <div class="callout">
+                    <i class="fas fa-lightbulb"></i> <b>Tip:</b> keep each device's boot entries clearly labelled in the BIOS/firmware menu, and make sure your backup is stored off the disk you're about to overwrite.
+                </div>
+
+                <h3>Looking ahead: active/standby with Keepalived</h3>
+                <p>The two-device setup is exactly what a future <b>active/standby (high-availability) mode</b> using <code>keepalived</code> would build on. In that model, the two devices share a virtual address and one stands by for the other — so the standby device is the staging area, and a failed upgrade on one node becomes a failover rather than an outage. This is a future direction, not something LoongFire supports today.</p>
+
+                <h3>If you don't have a spare device: a second disk only</h3>
+                <p>If a second device isn't practical, the fallback is to use the same staged-rollout idea within one device that has at least two disks — e.g. run core206 on the eMMC and install core207 on the NVMe, then reboot into whichever one you want at the BIOS menu. You lose the device-level fallback, but you still get a real install and restore before core207 carries production traffic, and a bad upgrade is a reboot away from rollback.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-ban"></i> No On-Line Package Installation via Pakfire</h2>
+                <p>For the same reason we don't support in-place upgrades, <b>LoongFire does not support on-line package installation via Pakfire</b> — neither from the web interface nor from the <code>pakfire</code> command line.</p>
+                <p>An on-line Pakfire repository means hosting and maintaining package sets for every release, testing that packages install cleanly against the system they're being pulled into, and supporting whatever combinations users end up with. That is exactly the resource commitment we've chosen not to make, and it carries the same risk: a package that installs but leaves the system in a state we can't reproduce or test.</p>
+                <div class="callout callout-danger">
+                    <i class="fas fa-triangle-exclamation"></i> <b>Preferred position:</b> LoongFire's distribution model should not require users to install packages themselves. Doing so can break system stability and generate unnecessary support problems — so we'd rather you didn't.
+                </div>
+
+                <h3>Critical / emergency exception</h3>
+                <p>Only in a critical or emergency situation may we ask a user to install a non-core LoongFire package manually. The procedure is:</p>
+                <ol>
+                    <li>Extract the package under <code>/opt/pakfire/tmp</code>.</li>
+                    <li>Run the <code>./install.sh</code> script from inside the extracted package.</li>
+                </ol>
+                <div class="terminal"><span class="prompt">[root@loongfire ~]#</span> cd /opt/pakfire/tmp
+<span class="prompt">[root@loongfire ~]#</span> tar xf &lt;package&gt;.tar.gz   <span class="comment"># extract the package here</span>
+<span class="prompt">[root@loongfire ~]#</span> cd &lt;extracted-package&gt;
+<span class="prompt">[root@loongfire ~]#</span> ./install.sh</div>
+                <p>This is a manual, one-off escape hatch — not a supported installation channel. It should only be used when we've explicitly asked you to, and you should treat the system as non-standard afterwards.</p>
             </div>
 
             <div class="story-card">
@@ -209,7 +324,11 @@
                     <li><b>Reliable fallback by design</b> — restoring a known-good backup is a mechanical recovery job, not guesswork. Users who follow good backup discipline report smooth, low-drama recoveries.</li>
                     <li><b>A natural hardware-hygiene moment</b> — rebuilding is a good time to notice failing disks, cables, or other hardware quietly degrading</li>
                     <li><b>Predictable support</b> — when something goes wrong, we know the state you started from</li>
-                    <li><b>Downtime can be minimised</b> — with a spare device, most of the work happens before cutover, leaving only a short swap in the production window</li>
+                    <li><b>Downtime can be minimised</b> — with a spare device (and a second disk on each box), most of the work happens before cutover, leaving only a short swap in the production window</li>
+                    <li><b>Device-level rollback</b> — the old device stays intact, so a failed upgrade is a swap away, not a rebuild</li>
+                    <li><b>Disk-level rollback on every device</b> — two disks per device means a bad upgrade on either box is a reboot into the other disk</li>
+                    <li><b>A path to high availability</b> — the same two-device setup is what a future keepalived active/standby mode would build on</li>
+                    <li><b>Stable, supportable systems</b> — no user-installed package combinations means fewer unreproducible failures and fewer support tickets</li>
                 </ul>
             </div>
 
@@ -218,7 +337,7 @@
                 <ul>
                     <li><b>Higher downtime than an in-place upgrade</b> — a fresh install plus restore takes longer than an in-place upgrade
                         <ul>
-                            <li><i>Mitigation:</i> stage the work on a spare device first, then swap it into production. This moves the time-consuming, failure-prone steps out of the production window, leaving only a short cutover. See "Staged Rollout" above. It doesn't eliminate downtime entirely, and you should test the cutover itself so the swap goes smoothly.</li>
+                            <li><i>Mitigation:</i> stage the work on a spare device (each device with at least two disks) first, then cut over. This moves the time-consuming, failure-prone steps out of the production window, leaving only a short cutover. See "Staged Rollout" above. It doesn't eliminate downtime entirely, and you should test the cutover itself so the swap goes smoothly.</li>
                         </ul>
                     </li>
                     <li><b>Backup completeness is load-bearing</b> — anything not captured in the backup is lost. You need to know what your backup covers and what it doesn't</li>
@@ -226,7 +345,9 @@
                     <li><b>Manual re-customisation may be needed</b> — some hand-edited files or third-party tweaks may not be captured automatically</li>
                     <li><b>Not a substitute for hardware monitoring</b> — a healthy-looking disk can still sit behind a failing cable. Pair this policy with SMART and RAID alerting</li>
                     <li><b>Requires discipline from users</b> — the model only works if backups are taken regularly and stored safely</li>
-                    <li><b>Staging needs spare hardware</b> — the staged-rollout option only helps if you have (or can justify) a spare device</li>
+                    <li><b>Staging needs spare hardware</b> — a spare device, plus at least two disks in each device; not every board has a second disk slot or a boot menu</li>
+                    <li><b>Active/standby is not available yet</b> — keepalived-based failover is a future direction, not a current feature; today the fallback is a manual reboot into the other disk or a device swap</li>
+                    <li><b>No on-line package installation</b> — adding a non-core package means the manual <code>/opt/pakfire/tmp</code> + <code>./install.sh</code> route, only when we ask you to; there is no supported on-line channel</li>
                 </ul>
             </div>
 
@@ -289,14 +410,120 @@
             </div>
 
             <div class="story-card">
-                <h2><i class="fas fa-clone"></i> 可选：使用备用设备分阶段实施</h2>
-                <p>如果你有备用设备——或者站点足够关键，值得常备一台——可以通过在切换前分阶段完成工作来减少生产停机：</p>
+                <h2><i class="fas fa-layer-group"></i> 分阶段实施：备用设备（推荐）</h2>
+                <p>为了获得顺滑的升级体验，<b>我们推荐准备一台备用设备</b>——并且在此基础上，<b>每台设备至少配置两块磁盘</b>，生产设备和备用设备都是如此。双设备方案让升级风险更低；每台设备上的第二块磁盘则让每台设备自身都可以在不重装的情况下恢复或重新准备。</p>
+
+                <h3>为什么是双设备，以及为什么每台设备要双磁盘</h3>
+                <ul>
+                    <li><b>双设备</b>——生产环境继续运行的同时，在备用设备上准备升级，然后切换。如果新版本出问题，旧设备依然完好，换回来即可。这也是未来 keepalived 主备部署所需要的形态（见下文）。</li>
+                    <li><b>每台设备双磁盘</b>——这样每台机器都能同时存放旧版本和新版本，任一机器升级失败只需重启进入另一块磁盘，而不用重装。只有一块磁盘的备用设备，在需要快速回到上一版本时是走不通的。</li>
+                </ul>
+
+                <h3>如何操作</h3>
                 <ol>
-                    <li>在备用设备上，在生产窗口之外完成全新安装、恢复备份，并执行完整验证。</li>
+                    <li>在<b>备用设备</b>上，在生产窗口之外完成新版本的全新安装、恢复备份，并执行完整验证。</li>
                     <li>确认恢复后的系统工作正常，包括任何硬件相关的配置。</li>
                     <li>切换时，将预先准备好的设备换入生产环境。测试切换过程本身（地址、线缆、任何硬件相关设置），确保替换顺利进行。</li>
+                    <li>在新版本上确认稳定之前，保留旧设备——其第二块磁盘上的旧版本依然完好——作为回退路径。</li>
                 </ol>
-                <p>这样可以把耗时且易出错的步骤移出生产窗口，只留下短暂的替换。它不能完全消除停机——你仍然需要切换——但可以把升级变成一次简短、可预测的变更，而不是一次漫长的维护事件。对于关键站点，常备一台预先准备好的备用设备是这项策略中合理的一部分。</p>
+
+                <h3>示例：龙芯 2K3000 上的两块磁盘</h3>
+                <p>下面是一台龙芯 2K3000，同时装有 eMMC 和 NVMe 磁盘，两块盘上各装了一套 LoongFire、内核版本不同——特意如此，以展示差异：</p>
+                <div class="terminal"><span class="prompt">[root@2k3000 ~]#</span> lsblk
+NAME         MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
+sda            8:0    1  14.9G  0 disk
+├─sda1         8:1    1  14.8G  0 part
+└─sda2         8:2    1    64M  0 part
+mmcblk0      179:0    0  29.2G  0 disk
+├─mmcblk0p1  179:1    0   512M  0 part
+├─mmcblk0p2  179:2    0    32M  0 part
+├─mmcblk0p3  179:3    0     1G  0 part
+└─mmcblk0p4  179:4    0  27.7G  0 part
+mmcblk0boot0 179:8    0     4M  1 disk
+mmcblk0boot1 179:16   0     4M  1 disk
+nvme0n1      259:0    0 238.5G  0 disk
+├─nvme0n1p1  259:1    0   512M  0 part /boot
+├─nvme0n1p2  259:2    0    32M  0 part /boot/efi
+├─nvme0n1p3  259:3    0     1G  0 part [SWAP]
+└─nvme0n1p4  259:4    0 236.9G  0 part /
+<span class="prompt">[root@2k3000 ~]#</span> cat /etc/os-release
+NAME="LoongFire"
+VERSION="2.29"
+ID=loongfire
+VERSION_ID=2
+PRETTY_NAME="LoongFire 2.29 (loongarch64) - core207 Development Build: main/efec0087-dirty"
+<span class="prompt">[root@2k3000 ~]#</span> uname -a
+Linux 2k3000.localdomain 7.3.8-loongfire #1 SMP PREEMPT_DYNAMIC Thu Dec 10 10:17:39 GMT 2026 loongarch64 GNU/Linux
+
+<span class="comment"># 同一台机器改从 eMMC 启动：</span>
+<span class="prompt">[root@orangepi ~]#</span> lsblk
+NAME         MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
+sda            8:0    1  14.9G  0 disk
+├─sda1         8:1    1  14.8G  0 part
+└─sda2         8:2    1    64M  0 part
+mmcblk0      179:0    0  29.2G  0 disk
+├─mmcblk0p1  179:1    0   512M  0 part /boot
+├─mmcblk0p2  179:2    0    32M  0 part /boot/efi
+├─mmcblk0p3  179:3    0     1G  0 part [SWAP]
+└─mmcblk0p4  179:4    0  27.7G  0 part /
+nvme0n1      259:0    0 238.5G  0 disk
+├─nvme0n1p1  259:1    0   512M  0 part
+├─nvme0n1p2  259:2    0    32M  0 part
+├─nvme0n1p3  259:3    0     1G  0 part
+└─nvme0n1p4  259:4    0 236.9G  0 part
+
+<span class="prompt">[root@orangepi ~]#</span> cat /etc/os-release
+NAME="LoongFire"
+VERSION="2.29"
+ID=loongfire
+VERSION_ID=2
+PRETTY_NAME="LoongFire 2.29 (loongarch64) - core207 Development Build: main/c7f5766b-dirty"
+<span class="prompt">[root@orangepi ~]#</span> uname -a
+Linux orangepi.localdomain 7.3.9-loongfire #1 SMP PREEMPT_DYNAMIC Wed Dec 16 06:53:21 GMT 2026 loongarch64 GNU/Linux</div>
+                <div class="callout callout-info">
+                    <i class="fas fa-circle-info"></i> 上面两套安装属于同一发行版本，但构建和内核不同（<code>7.3.8-loongfire</code> 与 <code>7.3.9-loongfire</code>）。这里只是为了说明：固件能够从任一块磁盘启动，因此可以在 BIOS/启动菜单中按需选择。
+                </div>
+
+                <h3>在生产环境中如何操作</h3>
+                <p>假设你在生产设备的 eMMC 上安装了 LoongFire core206，并且生产环境正在运行 core206。要按备用设备流程升级到 core207：</p>
+                <ol>
+                    <li><b>备份</b> core206 上的配置（生产设备 eMMC 上运行的生产系统）。</li>
+                    <li><b>安装</b>新的 LoongFire core207 到备用设备的第二块磁盘，与现有安装并存——备用设备同样至少有两块磁盘，因此可以同时容纳两者。</li>
+                    <li><b>恢复</b>：将 core206 的备份恢复到备用设备的 core207。</li>
+                    <li><b>验证</b>备用设备上的 core207：防火墙规则、VPN、DHCP/DNS、自定义脚本、cron 任务、插件。</li>
+                    <li><b>切换</b>：满意后切换。如果 core207 因任何原因不适用，只需<b>重启备用设备并从 BIOS 启动菜单选择上一版本</b>，或把旧的生产设备换回来——旧安装依然完好。</li>
+                </ol>
+                <p>新版本在承载生产流量之前，已在备用设备上完成了一次真正的安装和真正的恢复；回退方式是一次重启或一次替换，而不是重装。</p>
+                <div class="callout">
+                    <i class="fas fa-lightbulb"></i> <b>提示：</b>在 BIOS/固件菜单中为每台设备的启动项清晰命名，并确保备份存放在不会被你即将覆盖的那块磁盘上。
+                </div>
+
+                <h3>未来展望：基于 Keepalived 的主备模式</h3>
+                <p>双设备配置正是未来通过 <code>keepalived</code> 实现<b>主备（高可用）模式</b>的基础。在该模式下，两台设备共享一个虚拟地址，一台为另一台待命——备用设备就是分阶段区域，一台节点升级失败会变成一次故障切换，而不是一次服务中断。这是未来的方向，并非 LoongFire 当前已支持的功能。</p>
+
+                <h3>如果没有备用设备：只用第二块磁盘</h3>
+                <p>如果准备第二台设备不现实，退而求其次的做法是在一台至少有两块磁盘的设备内使用同样的分阶段思路——例如在 eMMC 上运行 core206、在 NVMe 上安装 core207，需要时在 BIOS 菜单中选择启动哪一块。这样会失去设备级别的回退能力，但 core207 在承载生产流量之前仍然完成了一次真正的安装和恢复，升级失败也只需重启即可回退。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-ban"></i> 不支持通过 Pakfire 在线安装软件包</h2>
+                <p>与不支持原地升级同样的原因，<b>LoongFire 不支持通过 Pakfire 在线安装软件包</b>——无论是从 Web 界面还是从 <code>pakfire</code> 命令行都不支持。</p>
+                <p>在线 Pakfire 仓库意味着要为每个发行版本托管和维护软件包集合、测试软件包能否干净地安装到目标系统中，并支持用户最终形成的各种组合。这正是我们选择不去承担的资源和工程投入，而且它带有同样的风险：一个能装上、却让系统处于我们无法复现或测试的状态的软件包。</p>
+                <div class="callout callout-danger">
+                    <i class="fas fa-triangle-exclamation"></i> <b>我们的立场：</b>LoongFire 的发行模式不应要求用户自行安装软件包。这样做可能破坏系统稳定性，并产生不必要的支持问题——所以我们宁愿你不要这样做。
+                </div>
+
+                <h3>关键 / 紧急情况的例外</h3>
+                <p>仅在关键或紧急情况下，我们才可能请用户手动安装非核心的 LoongFire 软件包。步骤如下：</p>
+                <ol>
+                    <li>将软件包解压到 <code>/opt/pakfire/tmp</code> 下。</li>
+                    <li>在解压后的软件包目录中运行 <code>./install.sh</code> 脚本。</li>
+                </ol>
+                <div class="terminal"><span class="prompt">[root@loongfire ~]#</span> cd /opt/pakfire/tmp
+<span class="prompt">[root@loongfire ~]#</span> tar xf &lt;package&gt;.tar.gz   <span class="comment"># 在此解压软件包</span>
+<span class="prompt">[root@loongfire ~]#</span> cd &lt;extracted-package&gt;
+<span class="prompt">[root@loongfire ~]#</span> ./install.sh</div>
+                <p>这是手动的一次性应急手段——不是受支持的安装渠道。仅在我们明确要求时使用，并且在此之后应将系统视为非标准状态。</p>
             </div>
 
             <div class="story-card">
@@ -308,7 +535,11 @@
                     <li><b>设计上就有可靠的回退方案</b>——从已知良好的备份恢复是一项机械性的工作，而非猜测。遵循良好备份习惯的用户反馈恢复过程平稳、少有波折。</li>
                     <li><b>天然的硬件检查时机</b>——重装是发现磁盘、线缆或其他硬件悄悄劣化的好机会</li>
                     <li><b>可预测的支持</b>——出问题时，我们清楚你从什么状态开始</li>
-                    <li><b>停机时间可以最小化</b>——借助备用设备，大部分工作在切换前完成，生产窗口中只留下短暂的替换</li>
+                    <li><b>停机时间可以最小化</b>——借助备用设备（且每台设备配有第二块磁盘），大部分工作在切换前完成，生产窗口中只留下短暂的替换</li>
+                    <li><b>设备级回退</b>——旧设备保持完好，升级失败只需换回设备，而不是重建</li>
+                    <li><b>每台设备都有磁盘级回退</b>——每台设备两块磁盘，意味着任一机器升级失败只需重启进入另一块磁盘</li>
+                    <li><b>为高可用铺路</b>——同样的双设备配置正是未来 keepalived 主备模式的基础</li>
+                    <li><b>系统稳定、易于支持</b>——没有用户自行安装的软件包组合，意味着更少的无法复现的故障和更少的支持工单</li>
                 </ul>
             </div>
 
@@ -317,7 +548,7 @@
                 <ul>
                     <li><b>停机时间比原地升级更长</b>——全新安装加恢复比原地升级耗时更多
                         <ul>
-                            <li><i>缓解措施：</i>先在备用设备上分阶段完成工作，再换入生产环境。这样可以把耗时且易出错的步骤移出生产窗口，只留下短暂的切换。参见上文"分阶段实施"。它不能完全消除停机，而且你需要测试切换过程本身，确保替换顺利进行。</li>
+                            <li><i>缓解措施：</i>先在备用设备（每台设备至少两块磁盘）上分阶段完成工作，再切换。这样可以把耗时且易出错的步骤移出生产窗口，只留下短暂的切换。参见上文"分阶段实施"。它不能完全消除停机，而且你需要测试切换过程本身，确保替换顺利进行。</li>
                         </ul>
                     </li>
                     <li><b>备份完整性至关重要</b>——备份未覆盖的内容都会丢失。你需要清楚备份包含什么、不包含什么</li>
@@ -325,7 +556,9 @@
                     <li><b>可能需要手动重新自定义</b>——某些手工编辑的文件或第三方调整可能不会被自动捕获</li>
                     <li><b>不能替代硬件监控</b>——看起来健康的磁盘，背后可能是一条正在劣化的线缆。请将此策略与 SMART 和 RAID 告警配合使用</li>
                     <li><b>需要用户自律</b>——只有定期备份并妥善保存，这个模式才成立</li>
-                    <li><b>分阶段实施需要备用硬件</b>——只有在拥有（或能够证明需要）备用设备时，分阶段方案才有帮助</li>
+                    <li><b>分阶段实施需要备用硬件</b>——需要一台备用设备，并且每台设备至少两块磁盘；并非每块板子都有第二磁盘位或启动菜单</li>
+                    <li><b>主备模式尚不可用</b>——基于 keepalived 的故障切换是未来方向，并非当前功能；目前的回退方式是手动重启进入另一块磁盘或替换设备</li>
+                    <li><b>无法在线安装软件包</b>——新增非核心软件包只能走 <code>/opt/pakfire/tmp</code> 加 <code>./install.sh</code> 的手动路线，且仅在我们要求时才使用；没有受支持的在线渠道</li>
                 </ul>
             </div>
 
