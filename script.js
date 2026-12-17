@@ -43,7 +43,13 @@
     const errorEl = document.getElementById('captchaError');
     const successEl = document.getElementById('captchaSuccess');
     const emailRevealed = document.getElementById('emailRevealed');
-    
+
+    // CAPTCHA UI only exists on the home page; skip silently elsewhere.
+    if (!overlay || !showBtn || !closeBtn || !verifyBtn || !refreshBtn ||
+        !captchaInput || !num1El || !num2El || !errorEl || !successEl || !emailRevealed) {
+        return;
+    }
+
     let currentAnswer = 0;
     let isVerified = false;
 
@@ -137,22 +143,25 @@
     });
 
     // Contact nav link
-    document.getElementById('contactNavLink').addEventListener('click', function(e) {
-        e.preventDefault();
-        const contactSection = document.querySelector('.contact-section');
-        if (contactSection) {
+    const contactNavLink = document.getElementById('contactNavLink');
+    if (contactNavLink) {
+        contactNavLink.addEventListener('click', function(e) {
+            const contactSection = document.querySelector('.contact-section');
+            // On pages without a contact section, allow normal link navigation.
+            if (!contactSection) return;
+            e.preventDefault();
             contactSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
             contactSection.style.transition = 'box-shadow 0.3s';
             contactSection.style.boxShadow = '0 0 0 3px #d4a54a, 0 8px 24px rgba(0,0,0,0.15)';
             setTimeout(() => {
                 contactSection.style.boxShadow = 'none';
             }, 2000);
-        }
-        // Auto-open CAPTCHA after scrolling
-        setTimeout(() => {
-            openCaptcha();
-        }, 600);
-    });
+            // Auto-open CAPTCHA after scrolling
+            setTimeout(() => {
+                openCaptcha();
+            }, 600);
+        });
+    }
 
     // Smooth scroll for anchor links
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
