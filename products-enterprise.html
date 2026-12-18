@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoongFire Enterprise Appliance · 龙火企业级防火墙设备</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="products.css">
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">Firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">开源防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <!-- NAV:START -->
+<nav class="navbar">
+    <ul class="nav-menu">
+        <li class="nav-item"><a href="index.html" class="nav-link" data-nav="home"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+
+        <!-- About dropdown (Project + Team) -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link" data-nav="about"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+            <div class="dropdown-content">
+                <a href="project.html"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                <a href="team.html"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+            </div>
+        </li>
+
+        <!-- Hardware -->
+        <li class="nav-item"><a href="loongarch-port.html" class="nav-link" data-nav="hardware"><i class="fas fa-microchip"></i> <span data-lang="en">Hardware</span><span data-lang="zh">硬件</span></a></li>
+
+        <!-- Products dropdown -->
+        <li class="nav-item dropdown">
+            <a href="products.html" class="nav-link active" data-nav="products"><i class="fas fa-box-open"></i> <span data-lang="en">Products</span><span data-lang="zh">产品</span></a>
+            <div class="dropdown-content">
+                <a href="products-mini.html"><span data-lang="en">LoongFire Mini Appliance</span><span data-lang="zh">LoongFire 迷你防火墙设备</span></a>
+                <a href="products-enterprise.html"><span data-lang="en">LoongFire Enterprise Appliance</span><span data-lang="zh">LoongFire 企业级防火墙设备</span></a>
+            </div>
+        </li>
+
+        <!-- Github dropdown -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Github</span><span data-lang="zh">Github</span></a>
+            <div class="dropdown-content">
+                <a href="https://github.com/vincentmli/loongfire" target="_blank" rel="noopener"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                <a href="https://gitee.com/loongfire" target="_blank" rel="noopener"><span data-lang="en">Gitee</span><span data-lang="zh">Gitee</span></a>
+            </div>
+        </li>
+
+        <!-- Blog -->
+        <li class="nav-item"><a href="blog/index.html" class="nav-link" data-nav="blog" id="blogNav"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+
+        <!-- Download dropdown -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+            <div class="dropdown-content">
+                <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank" rel="noopener"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank" rel="noopener"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+            </div>
+        </li>
+
+        <!-- Demo dropdown -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+            <div class="dropdown-content">
+                <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank" rel="noopener"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank" rel="noopener"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                <a href="https://space.bilibili.com/622328985" target="_blank" rel="noopener"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+            </div>
+        </li>
+
+        <!-- Contact -->
+        <li class="nav-item"><a href="index.html#contactSection" class="nav-link" id="contactNavLink"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+    </ul>
+</nav>
+<!-- NAV:END -->
+
+    <div class="container">
+
+        <div class="product-hero">
+            <div class="hero-img">
+                <img src="images/products/loongfire-fw-3a6000.png"
+                     alt="LoongFire Enterprise Appliance (Loongson 3A6000)"
+                     onerror="this.style.display='none'; this.parentNode.innerHTML='<i class=&quot;fas fa-server img-placeholder&quot;></i>';">
+            </div>
+            <div>
+                <h1>
+                    <span data-lang="en">LoongFire Enterprise Appliance F1 (3A6000)</span>
+                    <span data-lang="zh">LoongFire 企业级防火墙设备 F1（3A6000）</span>
+                </h1>
+                <p class="tagline">
+                    <span data-lang="en">1U fanless rack-mount firewall — IPS, VPN, eBPF SYNPROXY, dual WAN and SFP uplinks. Runs LoongFire 2.29 on Loongson 3A6000.</span>
+                    <span data-lang="zh">1U 无风扇机架式防火墙 —— 支持 IPS、VPN、eBPF SYNPROXY、双 WAN 与 SFP 上行链路。基于龙芯 3A6000 运行 LoongFire 2.29。</span>
+                </p>
+                <div class="price-box">
+                    <div class="amount">
+                        <span data-lang="en">USD $0</span>
+                        <span data-lang="zh">元 ¥0</span>
+                        <small data-lang="en">list price</small>
+                        <small data-lang="zh">标价</small>
+                    </div>
+                    <a class="buy-btn" href="index.html#contactSection">
+                        <i class="fas fa-envelope"></i>
+                        <span data-lang="en">Request a quote</span>
+                        <span data-lang="zh">索取报价</span>
+                    </a>
+                </div>
+                <ul class="quick-specs">
+                    <span data-lang="en">
+                        <li>Loongson 3A6000, 4C/8T @ 2.5 GHz</li>
+                        <li>6 x GbE (2 WAN + 4 LAN), 2 x SFP</li>
+                        <li>16 GB DDR4 ECC, 128 GB NVMe</li>
+                        <li>LoongFire 2.29 with eBPF/XDP</li>
+                        <li>1U fanless rack-mount chassis</li>
+                    </span>
+                    <span data-lang="zh">
+                        <li>龙芯 3A6000，4 核 8 线程 @ 2.5 GHz</li>
+                        <li>6 个千兆口（2 WAN + 4 LAN），2 个 SFP</li>
+                        <li>16 GB DDR4 ECC，128 GB NVMe</li>
+                        <li>LoongFire 2.29，含 eBPF/XDP</li>
+                        <li>1U 无风扇机架式机箱</li>
+                    </span>
+                </ul>
+            </div>
+        </div>
+
+        <h2 class="section-heading">
+            <i class="fas fa-list"></i>
+            <span data-lang="en">Full specifications</span>
+            <span data-lang="zh">完整规格</span>
+        </h2>
+        <table class="spec-table">
+            <tr>
+                <th><span data-lang="en">CPU</span><span data-lang="zh">处理器</span></th>
+                <td><span data-lang="en">Loongson 3A6000, 4C/8T @ 2.5 GHz</span><span data-lang="zh">龙芯 3A6000，4 核 8 线程 @ 2.5 GHz</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Memory</span><span data-lang="zh">内存</span></th>
+                <td><span data-lang="en">16 GB DDR4-3200 ECC</span><span data-lang="zh">16 GB DDR4-3200 ECC</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Storage</span><span data-lang="zh">存储</span></th>
+                <td><span data-lang="en">128 GB NVMe SSD</span><span data-lang="zh">128 GB NVMe SSD</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Network</span><span data-lang="zh">网络</span></th>
+                <td><span data-lang="en">6 x GbE (2 WAN + 4 LAN), 2 x 1G SFP</span><span data-lang="zh">6 个千兆口（2 WAN + 4 LAN），2 个 1G SFP</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Management</span><span data-lang="zh">管理</span></th>
+                <td><span data-lang="en">1 x RJ45 console, IPMI optional</span><span data-lang="zh">1 个 RJ45 串口，可选 IPMI</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Power</span><span data-lang="zh">电源</span></th>
+                <td><span data-lang="en">Internal 60 W PSU, 1U fanless</span><span data-lang="zh">内置 60 W 电源，1U 无风扇</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Dimensions</span><span data-lang="zh">尺寸</span></th>
+                <td><span data-lang="en">430 x 250 x 44 mm</span><span data-lang="zh">430 x 250 x 44 mm</span></td>
+            </tr>
+            <tr>
+                <th><span data-lang="en">Software</span><span data-lang="zh">软件</span></th>
+                <td><span data-lang="en">LoongFire 2.29, LoongArch64, eBPF/XDP</span><span data-lang="zh">LoongFire 2.29，LoongArch64，eBPF/XDP</span></td>
+            </tr>
+        </table>
+
+        <div class="contact-cta">
+            <p>
+                <strong data-lang="en">Need a custom configuration or volume pricing?</strong>
+                <strong data-lang="zh">需要定制配置或批量报价？</strong><br>
+                <span data-lang="en">We build appliances to order — tell us your port count, throughput and rack requirements.</span>
+                <span data-lang="zh">我们按需定制设备——请告知端口数量、吞吐量与机架要求。</span>
+            </p>
+            <a class="btn" href="index.html#contactSection">
+                <i class="fas fa-envelope"></i>
+                <span data-lang="en">Contact us</span>
+                <span data-lang="zh">联系我们</span>
+            </a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire Project</span>
+        </p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>

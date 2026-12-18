@@ -35,6 +35,8 @@ ACTIVE_BY_PAGE = {
     "index.html": "home",
     "loongarch-port.html": "hardware",
     "products.html": "products",
+    "products-mini.html": "products",
+    "products-enterprise.html": "products",
     "project.html": "about",
     "team.html": "about",
 }
