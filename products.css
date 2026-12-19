@@ -165,4 +165,43 @@
     text-decoration: none;
     font-weight: 600;
 }
+.product-card .card-note {
+    font-size: .82rem;
+    color: #7b6a52;
+    background: #fbf7ee;
+    border: 1px dashed #d9c9a8;
+    border-radius: 8px;
+    padding: .45rem .6rem;
+    line-height: 1.4;
+}
+
+/* Third-party hardware */
+.vendor-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    background: #fbf1e2;
+    color: #8a5a1b;
+    border: 1px solid #e5cba2;
+    border-radius: 999px;
+    padding: .2rem .7rem;
+    font-size: .78rem;
+    font-weight: 600;
+    margin-bottom: .5rem;
+}
+.vendor-note {
+    display: flex;
+    gap: .5rem;
+    align-items: flex-start;
+    font-size: .84rem;
+    line-height: 1.5;
+    color: #6b5a3f;
+    background: #fbf7ee;
+    border: 1px dashed #d9c9a8;
+    border-radius: 8px;
+    padding: .55rem .75rem;
+    margin: 0 0 .9rem;
+}
+.vendor-note i { margin-top: .2rem; color: #a37a3a; }
+
 .product-card .card-btn:hover { background: #2c527f; }
