@@ -37,6 +37,7 @@ ACTIVE_BY_PAGE = {
     "products.html": "products",
     "products-mini.html": "products",
     "products-enterprise.html": "products",
+    "products-thirdparty.html": "products",
     "project.html": "about",
     "team.html": "about",
 }
