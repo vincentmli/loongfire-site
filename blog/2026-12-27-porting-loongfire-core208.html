@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Six Commits, Under Four Hours: Porting IPFire core208 to LoongFire core208 with an AI Co-Pilot · LoongFire Blog</title>
+    <meta name="description" content="How a LoongArch64 fork of IPFire absorbed a 1,706-file upstream release — with a three-day vacation in the middle, four root-cause build fixes, a UI framework port, and six clean commits.">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .story-wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+        .story-hero { text-align: center; margin-bottom: 2rem; padding-bottom: 1.4rem; border-bottom: 2px solid #f0e4cc; }
+        .story-hero h1 { color: #1f2f34; font-size: 1.9rem; line-height: 1.35; margin-bottom: .6rem; }
+        .story-hero .subtitle { color: #6b5f4e; font-size: 1rem; }
+        .story-meta { font-size: .85rem; color: #8a7c67; margin-top: .9rem; }
+        .story-meta i { margin-right: .3rem; }
+        .story-tags { margin-top: .8rem; }
+        .story-tag {
+            display: inline-block; font-size: .75rem; padding: 2px 9px;
+            background: #f0e4cc; color: #7a5a1a; border-radius: 12px; margin: 0 .3rem;
+        }
+        .story-card {
+            background: #fffdf7; border: 1px solid #e6dcc8; border-radius: 12px;
+            padding: 1.6rem 1.8rem; margin: 1.6rem 0;
+            box-shadow: 0 2px 10px rgba(60,45,20,.06);
+        }
+        .story-card h2 { color: #8b0000; font-size: 1.3rem; margin: 0 0 .9rem; border-bottom: 2px solid #f0e4cc; padding-bottom: .5rem; }
+        .story-card h3 { color: #1f2f34; font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+        .story-card p { line-height: 1.75; color: #3a3126; margin: .7rem 0; }
+        .story-card ul, .story-card ol { line-height: 1.75; color: #3a3126; margin: .6rem 0 .6rem 1.4rem; }
+        .story-card li { margin: .5rem 0; }
+        .story-card a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        .story-card a:hover { color: #8b0000; }
+        .story-card code { background: #f3ece0; padding: 1px 6px; border-radius: 4px; font-size: .9em; color: #7a2e2e; }
+        .callout { background: #fff4e0; border-left: 4px solid #d9a441; padding: .9rem 1.2rem; border-radius: 6px; margin: 1rem 0; }
+        .callout-danger { background: #fdecec; border-left-color: #c0392b; }
+        .callout-info { background: #eaf3fb; border-left-color: #3a7ca5; }
+        .callout-success { background: #eef7ec; border-left-color: #3f8f4a; }
+        .story-card table { width: 100%; border-collapse: collapse; margin: 1.1rem 0; font-size: .88rem; }
+        .story-card th, .story-card td { border: 1px solid #e6dcc8; padding: .5rem .7rem; text-align: left; color: #3a3126; vertical-align: top; }
+        .story-card th { background: #f3ece0; color: #1f2f34; font-weight: 600; }
+        .story-card tbody tr:nth-child(even) td { background: #fffaf0; }
+        .story-card td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        figure.diagram { margin: 1.3rem 0 .4rem; padding: 1rem .9rem .7rem; background: #fffaf0; border: 1px solid #e6dcc8; border-radius: 10px; }
+        figure.diagram svg { display: block; width: 100%; height: auto; }
+        figure.diagram figcaption { font-size: .78rem; color: #8a7c67; text-align: center; margin-top: .7rem; line-height: 1.5; }
+        pre.code { background: #2c2c2a; color: #f0e4cc; padding: 1rem 1.2rem; border-radius: 8px; overflow-x: auto; font-size: .8rem; line-height: 1.65; margin: 1rem 0; }
+        pre.code code { background: none; color: inherit; padding: 0; font-size: inherit; }
+        .post-nav { display: flex; justify-content: space-between; margin: 2.5rem 0 0; font-size: .9rem; }
+        .post-nav a { color: #a35f1a; text-decoration: none; border-bottom: 1px dotted #b87d38; }
+        body.lang-en [data-lang="zh"], body.lang-zh [data-lang="en"] { display: none !important; }
+    </style>
+    <!-- Early language application to avoid flash of bilingual content -->
+    <script>
+    (function () {
+        try {
+            var lang = new URLSearchParams(location.search).get('lang')
+                    || localStorage.getItem('loongfire-lang') || 'en';
+            if (lang !== 'zh') lang = 'en';
+            document.documentElement.className = 'lang-' + lang;
+            document.addEventListener('DOMContentLoaded', function () {
+                document.body.classList.remove('lang-en', 'lang-zh');
+                document.body.classList.add('lang-' + lang);
+                document.documentElement.lang = (lang === 'zh' ? 'zh-CN' : 'en');
+                try { localStorage.setItem('loongfire-lang', lang); } catch (e) {}
+            });
+        } catch (e) {}
+    })();
+    </script>
+</head>
+<body class="lang-en">
+
+    <header class="header">
+        <div class="logo-area">
+            <span class="logo-icon"><i class="fas fa-dragon"></i></span>
+            <span class="logo-text">
+                LoongFire <small>· 龙火</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="en">firewall · eBPF</small>
+                <small style="font-weight:300; font-size:0.9rem; margin-left:0.3rem;" data-lang="zh">防火墙 · eBPF</small>
+            </span>
+        </div>
+        <button class="lang-toggle" id="langToggle">
+            <i class="fas fa-globe"></i>
+            <span data-lang="en">EN / 中文</span>
+            <span data-lang="zh">中文 / EN</span>
+        </button>
+    </header>
+
+    <!-- NAV:START -->
+<nav class="navbar">
+    <ul class="nav-menu">
+        <li class="nav-item"><a href="../index.html" class="nav-link" data-nav="home"><i class="fas fa-home"></i> <span data-lang="en">Home</span><span data-lang="zh">首页</span></a></li>
+
+        <!-- About dropdown (Project + Team) -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link" data-nav="about"><i class="fas fa-info-circle"></i> <span data-lang="en">About</span><span data-lang="zh">关于</span></a>
+            <div class="dropdown-content">
+                <a href="../project.html"><span data-lang="en">Project LoongFire</span><span data-lang="zh">LoongFire 项目</span></a>
+                <a href="../team.html"><span data-lang="en">Team</span><span data-lang="zh">团队</span></a>
+            </div>
+        </li>
+
+        <!-- Hardware -->
+        <li class="nav-item"><a href="../loongarch-port.html" class="nav-link" data-nav="hardware"><i class="fas fa-microchip"></i> <span data-lang="en">Hardware</span><span data-lang="zh">硬件</span></a></li>
+
+        <!-- Products dropdown -->
+        <li class="nav-item dropdown">
+            <a href="../products.html" class="nav-link" data-nav="products"><i class="fas fa-box-open"></i> <span data-lang="en">Products</span><span data-lang="zh">产品</span></a>
+            <div class="dropdown-content">
+                <a href="../products-mini.html"><span data-lang="en">LoongFire Mini Appliance</span><span data-lang="zh">LoongFire 迷你防火墙设备</span></a>
+                <a href="../products-enterprise.html"><span data-lang="en">LoongFire Enterprise Appliance</span><span data-lang="zh">LoongFire 企业级防火墙设备</span></a>
+                <a href="../products-thirdparty.html"><span data-lang="en">Third-Party Hardware</span><span data-lang="zh">第三方兼容硬件</span></a>
+            </div>
+        </li>
+
+        <!-- Github dropdown -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-book-open"></i> <span data-lang="en">Github</span><span data-lang="zh">Github</span></a>
+            <div class="dropdown-content">
+                <a href="https://github.com/vincentmli/loongfire" target="_blank" rel="noopener"><span data-lang="en">GitHub</span><span data-lang="zh">GitHub</span></a>
+                <a href="https://gitee.com/loongfire" target="_blank" rel="noopener"><span data-lang="en">Gitee</span><span data-lang="zh">Gitee</span></a>
+            </div>
+        </li>
+
+        <!-- Blog -->
+        <li class="nav-item"><a href="../blog/index.html" class="nav-link active" data-nav="blog" id="blogNav"><i class="fas fa-pen-nib"></i> <span data-lang="en">Blog</span><span data-lang="zh">博客</span></a></li>
+
+        <!-- Download dropdown -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-download"></i> <span data-lang="en">Download</span><span data-lang="zh">下载</span></a>
+            <div class="dropdown-content">
+                <a href="https://www.bpfire.net/download/loongfire/images_loongarch64/" target="_blank" rel="noopener"><span data-lang="en">LoongArch</span><span data-lang="zh">龙架构</span></a>
+                <a href="https://www.bpfire.net/download/loongfire/images_x86_64/" target="_blank" rel="noopener"><span data-lang="en">X86_64</span><span data-lang="zh">X86_64</span></a>
+            </div>
+        </li>
+
+        <!-- Demo dropdown -->
+        <li class="nav-item dropdown">
+            <a href="#" class="nav-link"><i class="fas fa-play"></i> <span data-lang="en">Demo</span><span data-lang="zh">演示</span></a>
+            <div class="dropdown-content">
+                <a href="https://youtu.be/1pdNgoP-Kho?si=ar517D0sQq7gYv2_" target="_blank" rel="noopener"><span data-lang="en">Youtube Demo Video</span><span data-lang="zh">油管演示视频</span></a>
+                <a href="https://youtu.be/rVHkBf1HB7Y" target="_blank" rel="noopener"><span data-lang="en">Loongson Mini PC Demo</span><span data-lang="zh">龙芯迷你 PC 演示</span></a>
+                <a href="https://space.bilibili.com/622328985" target="_blank" rel="noopener"><span data-lang="en">Bilibili Video collections</span><span data-lang="zh">Bilibili 视频集</span></a>
+            </div>
+        </li>
+
+        <!-- Contact -->
+        <li class="nav-item"><a href="../index.html#contactSection" class="nav-link" id="contactNavLink"><i class="fas fa-envelope"></i> <span data-lang="en">Contact</span><span data-lang="zh">联系</span></a></li>
+    </ul>
+</nav>
+<!-- NAV:END -->
+
+    <main class="story-wrap">
+        <!-- story hero -->
+        <div class="story-hero">
+            <h1 data-lang="en">Six Commits, Under Four Hours: Porting IPFire core208 to LoongFire core208 with an AI Co-Pilot</h1>
+            <h1 data-lang="zh">六个提交、不到四小时：在 AI 副驾驶协助下把 IPFire core208 移植到 LoongFire core208</h1>
+            <p class="subtitle" data-lang="en">How a LoongArch64 fork of IPFire absorbed a 1,706-file upstream release — with a three-day vacation in the middle.</p>
+            <p class="subtitle" data-lang="zh">一个 LoongArch64 上的 IPFire 分支，如何吞下一个 1,706 个文件的上游发布——中间还夹着三天假期。</p>
+            <p class="story-meta">
+                <i class="fas fa-calendar-alt"></i>
+                <span data-lang="en">2026-12-27</span><span data-lang="zh">2026-12-27</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-users"></i>
+                <span data-lang="en">LoongFire Team</span><span data-lang="zh">LoongFire 团队</span>
+                <span style="margin:0 .4rem;">·</span>
+                <i class="fas fa-code-branch"></i>
+                <span data-lang="en">LoongFire core208</span><span data-lang="zh">LoongFire core208</span>
+            </p>
+            <div class="story-tags">
+                <span class="story-tag">LoongFire</span>
+                <span class="story-tag">IPFire</span>
+                <span class="story-tag">LoongArch64</span>
+                <span class="story-tag">porting</span>
+                <span class="story-tag">AI</span>
+            </div>
+        </div>
+
+        <!-- ===================== ENGLISH ===================== -->
+        <div data-lang="en">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> The short version</h2>
+                <p>LoongFire is a fork of IPFire with a simple mission: keep the firewall distribution alive and well on LoongArch64, with XDP/BPF acceleration, Loongson tooling and extra packages layered on top. Like any fork that wants to stay a fork and not a museum piece, every upstream IPFire release has to be carried over carefully. IPFire core208 was not a small release. The three-way diff that brought LoongFire from core207 to core208 touched <b>1,706 files</b>: 180,176 insertions and 105,823 deletions. A new web UI framework, a reshuffled toolchain, removed libc helpers, and a fresh set of translations — all at once.</p>
+                <p>In the past, a port like this meant a week or two of tense, tab-completion-driven archaeology: chasing build errors one by one, diffing files by hand, keeping a mental model of which upstream change was intentional and which one the fork had silently dropped. This time, I did the work with a coding agent running DeepSeek-V4.1-Flash as a pair engineer. The result was six clean commits on top of the fork's original history, verified builds, a tested UI, and a working LoongArch64 machine.</p>
+                <div class="callout callout-success">
+                    <b>To keep the calendar honest:</b> the commits landed between December 22 and 27, but I was out of town for three days in the middle of that stretch. The total hands-on time I spent working with the AI across all those sessions was <b>less than four hours</b>.
+                </div>
+                <p>That was not because the AI kept working while I was away — it did not; the work simply waited. The difference was how much finished, verified progress each short session produced. Every active stretch ended with something built, tested, and committed, so the three-day gap cost no re-orientation time and no half-finished mental state to rebuild. I would sit down, describe the next problem, and we would go from symptom to root cause to a tested fix before I moved on with my day.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-code-branch"></i> First session (December 22): You cannot rebase your way through a 1,700-file merge</h2>
+                <p>The first temptation with a fork is to rebase "the local changes" onto the new upstream tag. That works when your fork is a handful of patches. LoongFire is not a handful of patches: it has its own toolchain, kernel configuration, branding, XDP/BPF tooling, loxilb, extra packages, and XDP acceleration hooks in several core CGI pages. Rebasing that means resolving conflicts in the same files dozens of times, and if anything goes wrong, reconstructing the history is painful.</p>
+                <p>Instead, the agent proposed a clean-room three-way merge that keeps the fork's history readable:</p>
+                <ol>
+                    <li>A synthetic commit for the core207 state the fork was based on (<code>6d60136aa</code>).</li>
+                    <li>A synthetic "upstream core208" commit (<code>777dc2641</code>) branched from that base.</li>
+                    <li>A synthetic "LoongFire main" commit branched from the same base.</li>
+                    <li>A real merge commit between the two.</li>
+                </ol>
+                <p>The result was <code>e5e335bb9</code>, a single merge commit carrying all of core208 with LoongFire's divergences preserved: branding, loongarch64 kernel and toolchain, the XDP package set and build order, and XDP acceleration features inside <code>dnsbl.cgi</code>, <code>ipblocklist.cgi</code>, <code>location-block.cgi</code>, <code>optionsfw.cgi</code>, <code>firewall.cgi</code>, and the SYNPROXY rules in <code>rules.pl</code>. Conflicts in <code>wireguard.cgi</code>, <code>location-block.cgi</code>, and the other CGI files were resolved in favor of upstream's new structure while keeping LoongFire's fields. Translations were merged at msgid level so that upstream's new strings and LoongFire-only strings both survived. A small <code>go</code> change added the loong64 BLAKE2b checksum. The LoongFire toolchain version (<code>20261019</code>) and its custom archive name were kept.</p>
+                <p>The interesting part is not that a merge was produced — Git can do that in seconds. The interesting part is that every line in the conflict resolution had a reason, and the agent could explain the reason. That became the pattern for the whole effort: the AI could hold the entire 1,700-file state in working memory, and I held the "does this still work on real hardware" question.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-screwdriver-wrench"></i> Short sessions, four failures, four root causes</h2>
+                <p>Build attempts on the LoongArch64 machine, squeezed into short sessions around the three-day trip, produced four different errors. All four had root causes that the human eye would have needed hours to isolate.</p>
+
+                <h3>The PO files were fine until they weren't</h3>
+                <p>Merging translations by msgid meant that stale active entries from <code>main</code> for the removed <code>memory.cgi</code> page — <i>Available</i>, <i>Buffers</i>, <i>Cached</i>, <i>Memory Information</i>, <i>RAM</i>, <i>Shared</i>, <i>Swap</i> — came back to life, while upstream had marked the same msgids obsolete with <code>#~</code>. <code>msgmerge</code> failed with "duplicate message definition." The fix removed 658 stale active lines across 22 locale files and the <code>po/ipfire.pot</code> template, keeping upstream's obsolete entries intact.</p>
+
+                <h3>Upstream deleted <code>safe_system()</code>, and LoongFire still called it</h3>
+                <p>Core208 removed <code>safe_system()</code> and <code>unpriv_system()</code> from <code>setuid.c</code>. Six LoongFire-specific controller programs — <code>tcpddosctrl</code>, <code>dnsfwctrl</code>, <code>xdpdnsctrl</code>, <code>xdpgeoipctrl</code>, <code>xdpipblocklistctrl</code>, <code>xdpsnictrl</code> — still used them. All six were converted to the new shell-less helpers: <code>run_initscript()</code> for init-script actions, <code>run()</code> with explicit argv arrays for the two clear paths. Thirty-five insertions and thirty-two deletions, and a whole class of security-sensitive shell calls disappeared with them.</p>
+
+                <h3>Some files simply vanished</h3>
+                <p>This was the subtle one. Because the merge base was the pre-additions core207 state, files that upstream added <i>after</i> the fork point looked, to a three-way merge, like files LoongFire had intentionally deleted. The agent noticed the merge's diffstat was suspicious: a package recipe referencing a patch file that no longer existed led to an audit of every path cited by <code>lfs/</code>. The result was 13 restored files, including the borgbackup patch, the grub-btrfs 4.14 patch (the obsolete 4.13 one stayed gone), u-boot revert patches, the Linux 6.12 WireGuard patches, the systemd-258 FTBFS patch, <code>config/rootfiles/common/expect</code>, and the <code>src/kernel/</code> helper scripts. A follow-up audit confirmed zero remaining dangling references.</p>
+
+                <h3>The toolchain no longer builds <code>expect</code> the old way</h3>
+                <p>Core208 removed Tcl and Expect from the build toolchain. The merge had kept LoongFire's legacy tools-only <code>lfs/expect</code>, which configured with <code>--with-tcl=/tools_loongarch64/lib</code> and failed because nothing was installed there anymore. Restoring upstream's target-only <code>lfs/expect</code> — built against the target Tcl in <code>/usr</code> — fixed it. Another audit checked the toolchain build list against upstream to make sure no other stale tools-only recipes remained.</p>
+
+                <div class="callout callout-info">
+                    <b>None of these fixes were speculative.</b> Each one started as a concrete log line from a real build on real hardware, was diagnosed to its root cause, fixed in a single commit, and documented in the commit message so that future maintainers know <i>why</i> it was done. The AI's advantage here was speed of traversal: jumping from a build error to the upstream commit that caused it, to every caller in the LoongFire tree, and back to a tested fix without losing the thread.
+                </div>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-window-restore"></i> The UI port: the part forks actually get wrong</h2>
+                <p>IPFire core208 replaced the old hand-rolled HTML and JavaScript in its web interface with a small in-house Perl framework: <code>UI::Form</code>, <code>UI::Table</code>, <code>UI::Validate</code>, and <code>UI::Empty</code>, plus a shared CSS/JavaScript asset tree, new header helpers including <code>errorbox()</code>, <code>infobox()</code>, <code>warningbox()</code>, <code>oldernewer()</code>, <code>tabs()</code> and <code>icon()</code>, and new configuration utilities. Around 590 upstream commits touched shared UI paths, and each CGI was converted individually.</p>
+                <p>LoongFire's custom pages had never seen any of this. They still looked the old way because nobody had ever ported them. I asked the agent to bring the six LoongFire-specific pages into the new framework:</p>
+                <ul>
+                    <li>the log viewers <code>logs.cgi/wireguardlog.dat</code>, <code>logs.cgi/xdpdnslog.dat</code>, and <code>logs.cgi/xdpsnilog.dat</code>;</li>
+                    <li>the configuration pages <code>tcp-ddos.cgi</code>, <code>xdpdns.cgi</code>, and <code>xdpsni.cgi</code>.</li>
+                </ul>
+                <p>That produced a satisfying diff: <b>561 insertions, 1,604 deletions</b> across six files. The rewrites were not cosmetic. Each log viewer now uses the framework's date navigation, the shared log-reading and rotation helpers, <code>UI::Table</code> for results, and <code>Header::oldernewer()</code> for pagination; the custom status colors became semantic CSS classes. Each configuration page now uses <code>UI::Form</code>, <code>UI::Table</code>, <code>UI::Validate</code>, and the standard status/feedback helpers. A latent bug was fixed along the way: the domain sort preference had been overwriting the main settings file instead of persisting cleanly.</p>
+                <p>The hard constraint was that the backend contract could not change. LoongFire's init scripts read <code>ddos/tcp-ddos-settings</code>, <code>xdpdns/settings</code>, and <code>xdpsni/settings</code>; the controllers run <code>xdp_dns</code> and <code>xdp_sni</code> against specific maps and BPF paths; the domain files are line-based plain text. Every one of those was preserved exactly, along with the enable-flag files, BPF map paths and controller invocations.</p>
+                <p>How do you test Perl CGI pages without an IPFire router? The agent built a temporary mock configuration root on the development Mac, stubbed the missing Perl modules, faked the control binaries, planted log lines in all supported formats, and then exercised the pages with GET and POST requests: adding domains, rejecting duplicates, removing entries, switching between denylists and allowlists, sorting in both directions, toggling protection on and off, checking which files were written and which controller commands fired, exporting logs, and stepping through pagination and date navigation. After that, I applied the patch on the real LoongArch64 system and clicked through it. It worked.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-right-left"></i> Last session: Getting the changes onto two machines safely</h2>
+                <p>Dev life means more than one repository. The work happened on a Mac and on LoongArch64 builder machines. Bundles turned out to be the cleanest transport: the first full bundle carried the branch to the Linux box; later, instead of rebuilding and re-shipping everything, the agent generated a <b>6.2 KB incremental bundle</b> containing only the one new UI-framework commit since the previous tip. Fetching it into <code>FETCH_HEAD</code> and fast-forwarding meant both machines ended up with identical commit hashes.</p>
+                <p>The harder question was the <code>main</code> branch on the build machine. It already had 11 local commits that had never been pushed. I wanted <code>main</code> to contain all of its own history <i>and</i> the new core208 work. A rebase would have dropped the merge commit and lost core208 content; a plain merge would have dragged in synthetic commits. The verified recipe: create a temporary branch from <code>main</code>, <code>cherry-pick -m 1</code> the merge commit, cherry-pick the five follow-up commits, verify the tree was byte-identical to <code>core208-test</code>, then fast-forward <code>main</code>. Result: my original history stayed intact and the six core208 commits sit on top.</p>
+                <p>Finally came metadata hygiene. The freshly cherry-picked commits carried the machine's <code>.local</code> author address instead of my real one. Rewriting all six with a rebase <code>--exec</code> hook changed the author and committer identity, added a <code>Signed-off-by:</code> trailer, and — because the agent co-wrote the changes — added a <code>Co-authored-by: Workbuddy DeepSeek-V4.1-Flash</code> line. The operation was tested first: running it twice does not duplicate the sign-off, and the resulting tree remains identical.</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-scale-balanced"></i> What this says about AI and engineering productivity</h2>
+                <p>It would be easy to make this story sound like "AI wrote the whole port." That is not what happened, and it is not how the productivity gain worked.</p>
+                <p>The human parts were indispensable: deciding to port, defining what must not break, provisioning the LoongArch64 environment, running real builds, clicking through the UI, deciding that a patch was good enough to ship. What the AI changed was everything between those decisions — the part that usually consumes a fork maintainer's evenings:</p>
+                <ul>
+                    <li><b>It kept the whole state in view.</b> A 1,706-file merge diff, 23 translation catalogs, dozens of init scripts and CGI consumers, build recipes spread over many <code>lfs/</code> files. Following a dangling patch reference into a full audit across the tree is tedious for a person and quick for an agent.</li>
+                    <li><b>It turned build failures into root causes instead of guesswork.</b> The <code>memory.cgi</code> PO duplicates, the missing post-fork upstream files, the legacy <code>lfs/expect</code>: each was diagnosed by correlating a symptom with the exact upstream commit and the fork's history.</li>
+                    <li><b>It wrote its own verification harness.</b> The mock config root with stubbed controllers and seeded log formats meant changes were exercised across real HTTP-style inputs before touching hardware. That is the kind of test scaffolding a maintainer often skips because "it takes too long."</li>
+                    <li><b>It documented the reasoning.</b> Every commit message explains the failure, the cause, and the fix. Future maintainers — human or AI — inherit context, not just a diff.</li>
+                    <li><b>It handled the mechanical, error-prone bits.</b> Generating bundles, verifying prerequisite chains, constructing cherry-pick recipes, rewriting author metadata without duplicating trailers and proving the tree stayed identical.</li>
+                </ul>
+                <p>The overall shape of the work changed. Rather than spending days typing patches and chasing my own tail, I spent my time reviewing, building, testing, and deciding. The AI turned what would have been a long, brittle manual port into a sequence of small, verified, explainable commits — six of them in total:</p>
+                <ol>
+                    <li><code>Merge IPFire core208 (777dc2641) into LoongFire core208</code></li>
+                    <li><code>po: Drop stale active memory.cgi strings duplicating obsolete entries</code></li>
+                    <li><code>misc-progs: Port LoongFire controllers away from removed safe_system()</code></li>
+                    <li><code>Restore upstream files dropped by the core208 merge</code></li>
+                    <li><code>expect: Build for the target system again, not the toolchain</code></li>
+                    <li><code>web-user-interface: Port LoongFire XDP pages to the new UI framework</code></li>
+                </ol>
+                <div class="callout callout-success">
+                    <b>Six commits, a three-day vacation in the middle, and under four hours of hands-on work</b> — from 1,706 files of upstream churn to a tested, signed, buildable core208 fork. DeepSeek didn't replace the engineer. It removed the friction that usually stands between a fork and its next release — and made a maintenance task that is normally dreaded feel, honestly, like fun.
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== 中文 ===================== -->
+        <div data-lang="zh">
+            <div class="story-card">
+                <h2><i class="fas fa-bullseye"></i> 简要版</h2>
+                <p>LoongFire 是 IPFire 的一个分支，使命很简单：让这个防火墙发行版在 LoongArch64 上好好活着，并在其上叠加 XDP/BPF 加速、龙芯工具链和额外软件包。和任何想保持"分支"身份、而不是变成博物馆展品的分支一样，每一个上游 IPFire 发布都得小心地搬过来。IPFire core208 不是一个小版本。把 LoongFire 从 core207 带到 core208 的三方 diff 触及了 <b>1,706 个文件</b>：180,176 行新增，105,823 行删除。一个新的 Web UI 框架、重排过的工具链、被移除的 libc 辅助函数，以及一整批新翻译——全都堆在一起。</p>
+                <p>过去，这样一次移植意味着一两周紧张的、靠 Tab 补全驱动的考古：一个一个追构建错误，手工 diff 文件，脑子里维持着一张"哪个上游改动是有意的、哪个是分支悄悄丢掉的"地图。这一次，我用的是一位跑着 DeepSeek-V4.1-Flash 的编码代理做结对工程师。结果是六个干净的提交，落在分支原有历史之上，构建验证过、UI 测试过、LoongArch64 机器上跑得起来。</p>
+                <div class="callout callout-success">
+                    <b>把日历说诚实一点：</b>提交落在 12 月 22 日到 27 日之间，但中间那三天我出门了。所有这些会话里，我实际和 AI 一起动手的时间<b>不到四小时</b>。
+                </div>
+                <p>这不是因为我不在的时候 AI 还在干活——它没有；工作就是等着。区别在于每个短会话产出了多少已经完成、已经验证的进展。每一段活跃时间都以某个东西构建好、测试过、提交掉收尾，所以三天的间隔没有花任何重新进入状态的时间，也没有半截思路要重建。我坐下来，描述下一个问题，我们就在我继续过日子之前走完从症状到根因到已验证修复的全过程。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-code-branch"></i> 第一次会话（12 月 22 日）：1,700 个文件的合并，rebase 是走不过去的</h2>
+                <p>面对一个分支，第一个诱惑总是把"本地改动"rebase 到新的上游标签上。当你的分支只有几个补丁时这行得通。LoongFire 不是几个补丁：它有自己的工具链、内核配置、品牌、XDP/BPF 工具、loxilb、额外软件包，以及好几个核心 CGI 页面里的 XDP 加速钩子。把它 rebase 意味着在同样的文件里反复解决冲突几十次，而且一旦出问题，重建历史很痛苦。</p>
+                <p>于是，代理提出了一个干净的"白室三方合并"，让分支的历史保持可读：</p>
+                <ol>
+                    <li>一个为分支所基于的 core207 状态生成的合成提交（<code>6d60136aa</code>）。</li>
+                    <li>一个从该基底分出的合成"上游 core208"提交（<code>777dc2641</code>）。</li>
+                    <li>一个从同一基底分出的合成"LoongFire main"提交。</li>
+                    <li>一个两者之间的真实合并提交。</li>
+                </ol>
+                <p>结果是 <code>e5e335bb9</code>——一个单独的合并提交，带着全部 core208，同时保留了 LoongFire 的分歧：品牌、loongarch64 内核与工具链、XDP 软件包集合与构建顺序，以及 <code>dnsbl.cgi</code>、<code>ipblocklist.cgi</code>、<code>location-block.cgi</code>、<code>optionsfw.cgi</code>、<code>firewall.cgi</code> 里的 XDP 加速特性，和 <code>rules.pl</code> 里的 SYNPROXY 规则。在 <code>wireguard.cgi</code>、<code>location-block.cgi</code> 及其他 CGI 文件里的冲突，按上游的新结构解决，同时保留 LoongFire 的字段。翻译在 msgid 层面合并，让上游的新字符串和 LoongFire 独有的字符串都活下来。一处小小的 <code>go</code> 改动加上了 loong64 的 BLAKE2b 校验和。LoongFire 工具链版本（<code>20261019</code>）及其自定义归档名被保留。</p>
+                <p>有意思的不是产生了合并——Git 几秒钟就能做。有意思的是冲突解决里的每一行都有理由，而且代理能解释这个理由。这成了整个工作的模式：AI 能把 1,700 个文件的全部状态放进工作记忆，而我负责"这在真硬件上还跑得起来吗"这个问题。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-screwdriver-wrench"></i> 短会话、四次失败、四个根因</h2>
+                <p>围绕三天出行挤出来的短会话里，在 LoongArch64 机器上的构建尝试产生了四种不同的错误。四个根因，靠人眼都得花几小时才能揪出来。</p>
+
+                <h3>PO 文件在出问题之前一直没问题</h3>
+                <p>按 msgid 合并翻译，意味着 <code>main</code> 里为已移除的 <code>memory.cgi</code> 页面留下的陈旧活跃条目——<i>Available</i>、<i>Buffers</i>、<i>Cached</i>、<i>Memory Information</i>、<i>RAM</i>、<i>Shared</i>、<i>Swap</i>——复活了，而上游已经把同样的 msgid 用 <code>#~</code> 标成了过时。<code>msgmerge</code> 报"重复的消息定义"。修复删掉了 22 个语言文件及 <code>po/ipfire.pot</code> 模板里的 658 行陈旧活跃内容，同时保留上游的过时条目。</p>
+
+                <h3>上游删了 <code>safe_system()</code>，而 LoongFire 还在调它</h3>
+                <p>Core208 从 <code>setuid.c</code> 里移除了 <code>safe_system()</code> 和 <code>unpriv_system()</code>。六个 LoongFire 专属的控制器程序——<code>tcpddosctrl</code>、<code>dnsfwctrl</code>、<code>xdpdnsctrl</code>、<code>xdpgeoipctrl</code>、<code>xdpipblocklistctrl</code>、<code>xdpsnictrl</code>——还在用它们。六个全部改成了新的无 shell 辅助函数：init 脚本动作用 <code>run_initscript()</code>，两条清晰的路径用带显式 argv 数组的 <code>run()</code>。三十五增、三十二删，一整类安全敏感的 shell 调用随之消失。</p>
+
+                <h3>有些文件干脆消失了</h3>
+                <p>这一条最微妙。因为合并基底是"加入之前"的 core207 状态，上游在分叉点<i>之后</i>加入的文件，对三方合并来说，看起来像是 LoongFire 故意删掉的文件。代理注意到合并的 diffstat 可疑：一个软件包配方引用了一个不存在的补丁文件，由此引出对 <code>lfs/</code> 所引用每一条路径的审计。结果是恢复了 13 个文件，包括 borgbackup 补丁、grub-btrfs 4.14 补丁（过时的 4.13 那个继续消失）、u-boot 回退补丁、Linux 6.12 WireGuard 补丁、systemd-258 FTBFS 补丁、<code>config/rootfiles/common/expect</code>，以及 <code>src/kernel/</code> 的辅助脚本。后续审计确认没有遗留的悬空引用。</p>
+
+                <h3>工具链不再用老方式构建 <code>expect</code> 了</h3>
+                <p>Core208 从构建工具链里移除了 Tcl 和 Expect。合并保留了 LoongFire 遗留的"仅工具链"版 <code>lfs/expect</code>，它用 <code>--with-tcl=/tools_loongarch64/lib</code> 配置，而那里已经什么都没装了，所以失败。恢复上游"仅目标系统"版的 <code>lfs/expect</code>——针对 <code>/usr</code> 里的目标 Tcl 构建——解决了问题。又一次审计把工具链构建清单和上游对了一遍，确认没有其他陈旧的"仅工具链"配方残留。</p>
+
+                <div class="callout callout-info">
+                    <b>这些修复没有一个是猜测性的。</b>每一个都始于真实硬件上一次真实构建的具体日志行，诊断到根因，在单个提交里修掉，并写进提交信息，让未来的维护者知道<i>为什么</i>这么做。AI 在这里的优势是遍历速度：从构建错误跳到导致它的上游提交，跳到 LoongFire 树里的每一个调用者，再回到一个已验证的修复，全程不丢线索。
+                </div>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-window-restore"></i> UI 移植：分支真正容易搞砸的那部分</h2>
+                <p>IPFire core208 用一套自研的小型 Perl 框架替换了网页界面里手写的 HTML 和 JavaScript：<code>UI::Form</code>、<code>UI::Table</code>、<code>UI::Validate</code>、<code>UI::Empty</code>，加一棵共享的 CSS/JavaScript 资源树，新的头部辅助函数 <code>errorbox()</code>、<code>infobox()</code>、<code>warningbox()</code>、<code>oldernewer()</code>、<code>tabs()</code>、<code>icon()</code>，以及新的配置工具。大约 590 个上游提交触及了共享 UI 路径，每个 CGI 都是单独转换的。</p>
+                <p>LoongFire 的自定义页面从没见过这些。它们还是老样子，因为从来没人移植过。我让代理把六个 LoongFire 专属页面带进新框架：</p>
+                <ul>
+                    <li>日志查看器 <code>logs.cgi/wireguardlog.dat</code>、<code>logs.cgi/xdpdnslog.dat</code>、<code>logs.cgi/xdpsnilog.dat</code>；</li>
+                    <li>配置页面 <code>tcp-ddos.cgi</code>、<code>xdpdns.cgi</code>、<code>xdpsni.cgi</code>。</li>
+                </ul>
+                <p>由此得到一个让人满意的 diff：六个文件，<b>561 行新增，1,604 行删除</b>。重写不是表面功夫。每个日志查看器现在都用框架的日期导航、共享的日志读取与轮转辅助函数、<code>UI::Table</code> 展示结果，以及 <code>Header::oldernewer()</code> 做分页；自定义状态颜色变成了语义化的 CSS 类。每个配置页面现在都用 <code>UI::Form</code>、<code>UI::Table</code>、<code>UI::Validate</code> 和标准的状态/反馈辅助函数。顺手还修了一个潜伏的 bug：域名排序偏好一直在覆盖主设置文件，而不是干净地持久化。</p>
+                <p>硬约束是后端契约不能变。LoongFire 的 init 脚本读 <code>ddos/tcp-ddos-settings</code>、<code>xdpdns/settings</code>、<code>xdpsni/settings</code>；控制器针对特定的 map 和 BPF 路径运行 <code>xdp_dns</code> 和 <code>xdp_sni</code>；域名文件是基于行的纯文本。这些全部原样保留，包括启用标志文件、BPF map 路径和控制器调用。</p>
+                <p>没有 IPFire 路由器怎么测 Perl CGI 页面？代理在开发 Mac 上搭了一个临时的模拟配置根，桩掉了缺失的 Perl 模块，伪造了控制二进制，在所有支持的格式里种了日志行，然后用 GET 和 POST 请求把页面跑了一遍：添加域名、拒绝重复、删除条目、在拒绝列表和允许列表之间切换、双向排序、开关保护、检查写了哪些文件、触发了哪些控制器命令、导出日志、逐页翻分页和日期导航。之后，我把补丁打到真正的 LoongArch64 系统上，点了一遍。能用。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-right-left"></i> 最后一次会话：把改动安全地送上两台机器</h2>
+                <p>开发生活不止一个仓库。工作发生在 Mac 和 LoongArch64 构建机上。bundle 最后被证明是最干净的运输方式：第一个完整 bundle 把分支送到了 Linux 机器；后来，不再重建并重新发全部，代理生成了一个 <b>6.2 KB 的增量 bundle</b>，只包含自上一个末端以来的那一个 UI 框架提交。把它 fetch 进 <code>FETCH_HEAD</code> 然后快进，两台机器就有了完全相同的提交哈希。</p>
+                <p>更难的问题是构建机上的 <code>main</code> 分支。它已经有 11 个从未推送的本地提交。我想让 <code>main</code> 既包含它自己的全部历史，<i>又</i>包含新的 core208 工作。rebase 会丢掉合并提交、丢失 core208 内容；普通合并会把合成提交拖进来。验证过的配方是：从 <code>main</code> 建一个临时分支，<code>cherry-pick -m 1</code> 那个合并提交，再 cherry-pick 五个后续提交，确认树与 <code>core208-test</code> 逐字节一致，然后快进 <code>main</code>。结果：我原来的历史完好无损，六个 core208 提交坐在上面。</p>
+                <p>最后是元数据卫生。刚 cherry-pick 出来的提交带着机器的 <code>.local</code> 作者地址，而不是我的真实地址。用一个 rebase <code>--exec</code> 钩子重写全部六个，改了作者和提交者身份，加上了 <code>Signed-off-by:</code> 尾注，并且——因为代理是共同作者——加了一行 <code>Co-authored-by: Workbuddy DeepSeek-V4.1-Flash</code>。这个操作先测过：跑两遍不会重复签名，且结果树保持逐字节一致。</p>
+            </div>
+
+            <div class="story-card">
+                <h2><i class="fas fa-scale-balanced"></i> 这说明 AI 与工程生产力是什么关系</h2>
+                <p>很容易把这个故事讲成"AI 写了整个移植"。事情不是这样，生产力提升也不是这么来的。</p>
+                <p>人的部分是必不可少的：决定要移植、界定什么不能坏、准备好 LoongArch64 环境、跑真实构建、点 UI、判断一个补丁好到可以发布。AI 改变的是这些决定之间的一切——那部分通常要消耗掉分支维护者的一个个晚上：</p>
+                <ul>
+                    <li><b>它把整个状态放在视野里。</b>1,706 个文件的合并 diff、23 个翻译目录、几十个 init 脚本和 CGI 消费者、散布在许多 <code>lfs/</code> 文件里的构建配方。跟着一条悬空的补丁引用走成一次全树审计，对人来说很枯燥，对代理来说很快。</li>
+                    <li><b>它把构建失败变成根因，而不是瞎猜。</b><code>memory.cgi</code> 的 PO 重复、分叉后上游新增的缺失文件、遗留的 <code>lfs/expect</code>：每一个都是把症状与确切的上游提交和分支历史对上之后诊断出来的。</li>
+                    <li><b>它自己写验证工具。</b>带桩控制器和种子日志格式的模拟配置根，意味着在碰硬件之前，改动就已经在各种真实 HTTP 风格的输入下跑过了。这正是维护者常常因为"太费时间"而跳过的测试脚手架。</li>
+                    <li><b>它记录推理过程。</b>每条提交信息都解释了失败、原因和修复。未来的维护者——无论是人还是 AI——继承的是上下文，而不只是一个 diff。</li>
+                    <li><b>它处理机械、易错的部分。</b>生成 bundle、验证前置链、构造 cherry-pick 配方、在不重复尾注的前提下重写作者元数据、并证明树没变。</li>
+                </ul>
+                <p>工作的整体形状变了。我不再花几天敲补丁、追着自己的尾巴跑，而是把时间花在评审、构建、测试和决定上。AI 把一次本会又长又脆的手工移植，变成了一串小小的、已验证的、可解释的提交——一共六个：</p>
+                <ol>
+                    <li><code>Merge IPFire core208 (777dc2641) into LoongFire core208</code></li>
+                    <li><code>po: Drop stale active memory.cgi strings duplicating obsolete entries</code></li>
+                    <li><code>misc-progs: Port LoongFire controllers away from removed safe_system()</code></li>
+                    <li><code>Restore upstream files dropped by the core208 merge</code></li>
+                    <li><code>expect: Build for the target system again, not the toolchain</code></li>
+                    <li><code>web-user-interface: Port LoongFire XDP pages to the new UI framework</code></li>
+                </ol>
+                <div class="callout callout-success">
+                    <b>六个提交，中间夹着三天假期，动手时间不到四小时</b>——从 1,706 个文件的上游翻腾，到一个测试过、签过名、构建得起来的 core208 分支。DeepSeek 没有替代工程师。它去掉了通常横在分支和下一次发布之间的摩擦——并且让一件通常令人害怕的维护任务，老实说，变得像乐趣。
+                </div>
+            </div>
+        </div>
+
+        <div class="post-nav">
+            <a href="index.html"><i class="fas fa-arrow-left"></i>
+                <span data-lang="en">All posts</span><span data-lang="zh">全部文章</span>
+            </a>
+            <a href="../index.html">
+                <span data-lang="en">Home</span><span data-lang="zh">首页</span> <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>
+            <i class="fas fa-dragon"></i> LoongFire · 龙火 &nbsp;|&nbsp;
+            <span data-lang="en">Open Source Firewall for LoongArch</span>
+            <span data-lang="zh">龙架构开源防火墙</span>
+            <span style="margin:0 0.5rem;">·</span>
+            <span data-lang="en">© 2026 LoongFire Project</span>
+            <span data-lang="zh">© 2026 LoongFire 项目</span>
+        </p>
+    </footer>
+
+    <script>
+    (function () {
+        var toggle = document.getElementById('langToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                setTimeout(function () {
+                    var current = document.body.classList.contains('lang-zh') ? 'zh' : 'en';
+                    try { localStorage.setItem('loongfire-lang', current); } catch (e) {}
+                }, 0);
+            });
+        }
+    })();
+    </script>
+    <script src="../script.js"></script>
+</body>
+</html>
